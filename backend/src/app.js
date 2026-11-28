@@ -16,6 +16,10 @@ const adminRoutes = require('./routes/admin.routes');
 const { registerChatSocket } = require('./sockets/chat.socket');
 
 const app = express();
+app.disable('x-powered-by');
+// Sau Cloudflare/Nginx, req.ip chỉ là IP của proxy nếu không bật dòng này, khiến rate limit theo IP
+// gộp mọi người dùng vào một bộ đếm. Đặt TRUST_PROXY = số lớp proxy phía trước (xem backend/.env.example).
+if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: env.CLIENT_URL, methods: ['GET', 'POST'] },
@@ -27,7 +31,14 @@ registerChatSocket(io);
 
 app.use(cors({ origin: env.CLIENT_URL }));
 app.use(express.json());
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+// nosniff: trình duyệt không được tự đoán lại loại file, để ảnh người dùng tải lên không bị chạy như script/HTML.
+app.use(
+  '/uploads',
+  express.static(path.resolve(__dirname, '../uploads'), {
+    index: false,
+    setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+  })
+);
 
 app.get('/api/health', (req, res) => {
   const dbConnected = mongoose.connection.readyState === 1;

@@ -62,6 +62,7 @@ PORT=5000
 MONGODB_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/aegisai
 JWT_SECRET=your_super_secret_jwt_key
 CLIENT_URL=http://localhost:5173
+TRUST_PROXY=0            # số lớp proxy trước backend (production sau Cloudflare: 1). Xem docs/deploy-ec2-checklist.md
 AWS_LLM_API_URL=http://<aws-ec2-ip>:8000/analyze
 AWS_LLM_API_KEY=internal_shared_secret_key
 GOOGLE_SAFE_BROWSING_KEY=optional_api_key_here
