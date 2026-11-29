@@ -8,6 +8,7 @@ import PlaceholderPage from './components/PlaceholderPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ChatPage from './pages/ChatPage';
+import AdminPage from './pages/AdminPage';
 import TipsPage from './pages/TipsPage';
 import HistoryPage from './pages/HistoryPage';
 
@@ -54,7 +55,7 @@ export function AppRoutes() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/tips" element={<TipsPage />} />
           <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<PlaceholderPage title="Quản trị" />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Route>
       </Route>

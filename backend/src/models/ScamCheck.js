@@ -21,6 +21,10 @@ const scamCheckSchema = new mongoose.Schema(
     ],
     scoreChangeReason: { type: String, default: '' },
     analysisSource: { type: String, enum: ['llm', 'heuristic'], default: 'llm' },
+    llmScore: { type: Number, min: 0, max: 100, default: null },
+    heuristicScore: { type: Number, min: 0, max: 100, default: 0 },
+    modelId: { type: String, default: '' },
+    latencyMs: { type: Number, default: 0 },
     userFeedback: { type: String, enum: ['accurate', 'inaccurate', null], default: null },
   },
   { timestamps: true, collection: 'scam_checks' }

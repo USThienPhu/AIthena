@@ -89,7 +89,10 @@ describe('Điều hướng và phân quyền', () => {
 
   it('admin thấy link Quản trị và vào được /admin', async () => {
     seedSession(ADMIN);
-    mockApi({ 'GET /auth/me': () => ({ data: ADMIN }) });
+    mockApi({
+      'GET /auth/me': () => ({ data: ADMIN }),
+      'GET /admin/overview': () => ({ data: { flaggedUsers: [], recentReports: [], blacklist: [] } }),
+    });
     renderApp('/admin');
 
     expect(await screen.findByRole('heading', { name: 'Quản trị' })).toBeInTheDocument();
@@ -197,7 +200,10 @@ describe('Trang đăng nhập', () => {
   });
 
   it('admin đăng nhập xong vào được /admin', async () => {
-    mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-admin', user: ADMIN } }) });
+    mockApi({
+      'POST /auth/login': () => ({ data: { token: 'jwt-admin', user: ADMIN } }),
+      'GET /admin/overview': () => ({ data: { flaggedUsers: [], recentReports: [], blacklist: [] } }),
+    });
     renderApp('/admin');
     await screen.findByRole('heading', { name: 'Đăng nhập' });
 

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import ChatWindow from './ChatWindow';
 import { ToastProvider } from '../context/ToastContext';
+import { mockApi } from '../test/mockApi';
 import failOnConsole from '../test/failOnConsole';
 
 failOnConsole();
@@ -215,13 +216,18 @@ describe('ChatWindow: kết nối và chặn', () => {
   });
 
   it('bấm Chặn báo onBlockChange(true)', async () => {
+    mockApi({ 'POST /blocks': () => ({ data: { blockedId: 'u2', blocked: true } }) });
     const onBlockChange = vi.fn();
     renderWindow({ onBlockChange });
     await userEvent.click(screen.getByRole('button', { name: /Chặn/ }));
-    expect(onBlockChange).toHaveBeenCalledWith(true);
+    await waitFor(() => expect(onBlockChange).toHaveBeenCalledWith(true));
   });
 
   it('chặn xong: ô nhập khóa mà toast "Đã chặn" của ChatSafetyActions không bị xóa', async () => {
+    mockApi({
+      'POST /blocks': () => ({ data: { blockedId: 'u2', blocked: true } }),
+      'DELETE /blocks/u2': () => ({ data: { blockedId: 'u2', blocked: false } }),
+    });
     function Harness() {
       const [user, setUser] = useState(PEER);
       return (
@@ -239,12 +245,12 @@ describe('ChatWindow: kết nối và chặn', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Chặn$/ }));
 
-    expect(input()).toBeDisabled();
+    await waitFor(() => expect(input()).toBeDisabled());
     expect(screen.getByText('Cuộc trò chuyện này đã bị chặn.')).toBeInTheDocument();
     expect(screen.getByText('Đã chặn người dùng này.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Bỏ chặn/ }));
-    expect(input()).toBeEnabled();
+    await waitFor(() => expect(input()).toBeEnabled());
   });
 });
 
