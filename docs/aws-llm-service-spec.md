@@ -16,13 +16,19 @@ flowchart LR
 AWS_LLM_API_KEY=internal_shared_secret_key   # Trùng với AWS_LLM_API_KEY của backend
 AWS_REGION=us-east-1                          # Cùng region với EC2 backend; sandbox chỉ cho us-east-1 / ap-southeast-1
 BEDROCK_MODEL_ID=us.amazon.nova-lite-v1:0     # Inference profile do BTC hướng dẫn
-BEDROCK_FALLBACK_MODEL_ID=                    # Inference profile Nova Micro, copy từ Bedrock Console → Cross-region inference
+BEDROCK_FALLBACK_MODEL_ID=us.amazon.nova-micro-v1:0  # Model dự phòng (đã cho phép trong policy của role)
 ```
 - **Ràng buộc tài khoản sandbox (theo Q&A của BTC):** chỉ dùng được region `us-east-1` và `ap-southeast-1`; **không tạo được IAM user, role, access key**; không xem được Billing/Budgets; model qua Marketplace (Claude...) **không được hỗ trợ** → dùng **Amazon Nova** qua inference profile (`us.amazon.nova-lite-v1:0`).
 - **Credentials AWS (không bao giờ ghi access key vào code hay `.env` commit lên git):**
   - Thử nhanh: **CloudShell** trong Console (dùng sẵn quyền của người đăng nhập).
   - Dev trên máy cá nhân: credentials **tạm thời** từ trang AWS access portal (mục *Access keys*, nếu tài khoản đăng nhập qua portal), xuất ra biến môi trường; `boto3` tự đọc.
-  - Server: dùng **IAM instance profile có sẵn** gắn vào EC2 backend (do BTC tạo, nếu có). Nếu không có role nào dùng được → email BTC. Phương án cuối nếu BTC không hỗ trợ: thêm nhà cung cấp LLM khác vào `model_loader.py` (giữ nguyên contract `/analyze`), cập nhật spec này trước khi làm.
+  - Server: dùng IAM instance profile **`hackathon-bedrock-ec2`** do BTC tạo sẵn (inline policy `HackathonBedrockAccess`: `bedrock:Converse`/`InvokeModel` cho `amazon.nova-*` và inference profile `*amazon.nova-*`, `bedrock:ApplyGuardrail`, ghi CloudWatch Logs). Đã gắn vào EC2 backend `i-0aeb841e92ef7d76e` bằng:
+    ```bash
+    aws ec2 associate-iam-instance-profile --region us-east-1 --instance-id i-0aeb841e92ef7d76e --iam-instance-profile Name=hackathon-bedrock-ec2
+    ```
+    Kiểm tra trên EC2: `curl` metadata `.../meta-data/iam/security-credentials/` phải in `hackathon-bedrock-ec2`.
+  - Model chạy trên Bedrock (dịch vụ AWS quản lý), **không** chạy trên EC2; EC2 chỉ chạy `ai-service` gửi request tới Bedrock. Không cần tạo endpoint hay deploy model.
+  - EC2 Instance Connect không dùng được với tài khoản sandbox (thiếu quyền `SendSSHPublicKey`) → SSH bằng key `.pem` của TV2, Security Group chỉ mở port 22 cho IP của người cần vào. Không commit file `.pem` vào repo.
 - **Lần gọi đầu:** lỗi *"Your account is currently being verified"* là bước AWS xác minh tài khoản, chờ vài phút rồi thử lại.
 - **Hạn mức:** xem request/phút của model trong *Service Quotas* (nếu có quyền xem); nhiều giám khảo bấm cùng lúc có thể bị throttle → model dự phòng + heuristic fallback của backend xử lý.
 - **Chi phí:** 20 USD là **hạn mức chi của cả tài khoản sandbox** (không phải credit), chạm 20 USD thì tài khoản bị khóa. Bedrock Nova cho demo/benchmark chỉ tốn vài chục cent; chi phí chính là EC2 `t3.small` (~0,02 USD/giờ) → **Stop EC2 khi không dùng**, xóa tài nguyên thừa.
@@ -128,7 +134,14 @@ Thẻ phân cách chỉ là một lớp giảm nhẹ, không đủ để chặn 
 
 ## 6. Triển khai trên AWS EC2 (chung máy với backend)
 - Cài `ai-service` lên **chính EC2 backend** (`t3.small`, `us-east-1`) để tiết kiệm hạn mức 20 USD và không phải mở thêm port.
-- Chạy bằng `uvicorn app:app --host 127.0.0.1 --port 8000` bọc trong `systemd` (`Restart=always`), chỉ nghe trên localhost.
+- Mã nguồn `ai-service` được clone **riêng** vào `~/aegisai-ai` (không dùng chung thư mục repo backend đang chạy), cài venv và tạo `.env` theo mục 1 (`AWS_LLM_API_KEY` sinh bằng `openssl rand -hex 32`).
+- Chạy bằng `uvicorn app:app --host 127.0.0.1 --port 8000` bọc trong `systemd` (`Restart=always`), chỉ nghe trên localhost. File unit: `ai-service/deploy/aegisai-ai.service`, khi cài sửa đường dẫn cho khớp thư mục clone:
+  ```bash
+  sed "s#/home/ubuntu/AegisAI#$HOME/aegisai-ai#g" deploy/aegisai-ai.service | sudo tee /etc/systemd/system/aegisai-ai.service
+  sudo systemctl daemon-reload && sudo systemctl enable --now aegisai-ai
+  ```
+- Cập nhật code: `cd ~/aegisai-ai && git pull && .venv/bin/pip install -r ai-service/requirements.txt && sudo systemctl restart aegisai-ai`.
+- IP public của EC2 đổi sau mỗi lần Stop/Start (không có Elastic IP); backend gọi `ai-service` qua `localhost` nên không bị ảnh hưởng.
 - Backend đặt `AWS_LLM_API_URL=http://localhost:8000/analyze`. **Không** mở port `8000` trong Security Group.
 - Quyền gọi Bedrock lấy từ IAM instance profile của EC2 (mục 1).
 
