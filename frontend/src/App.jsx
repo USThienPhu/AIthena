@@ -8,6 +8,7 @@ import PlaceholderPage from './components/PlaceholderPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ChatPage from './pages/ChatPage';
+import AdminPage from './pages/AdminPage';
 
 /*
  * LƯU Ý CHO AI AGENT CỦA TV1 VÀ TV3 (đọc trước khi sửa file này):
@@ -52,7 +53,7 @@ export function AppRoutes() {
           <Route path="/history" element={<PlaceholderPage title="Lịch sử kiểm tra" />} />
           <Route path="/tips" element={<PlaceholderPage title="Mẹo an toàn" />} />
           <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<PlaceholderPage title="Quản trị" />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Route>
       </Route>

@@ -10,6 +10,7 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react';
+import ClarificationStepper from './ClarificationStepper';
 
 // Khai báo tên class đầy đủ để Tailwind v4 sinh CSS cho từng mức rủi ro.
 const RISK_STYLES = {
@@ -53,6 +54,9 @@ export default function ScamResultModal({
   onContinueAnyway,
   onFeedback,
   feedbackSubmitting = false,
+  onSubmitClarification,
+  clarifying = false,
+  clarifyError = '',
   clarifySlot = null,
 }) {
   const [countdown, setCountdown] = useState(0);
@@ -82,13 +86,13 @@ export default function ScamResultModal({
   useEffect(() => {
     if (!isOpen) return undefined;
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !loading) {
+      if (event.key === 'Escape' && !loading && !clarifying) {
         onClose?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, loading, onClose]);
+  }, [isOpen, loading, clarifying, onClose]);
 
   if (!isOpen) return null;
 
@@ -96,11 +100,16 @@ export default function ScamResultModal({
   const riskStyle = RISK_STYLES[result?.riskLevel] || RISK_STYLES.medium;
   const RiskIcon = riskStyle.Icon;
 
+  const showClarification =
+    result?.riskLevel === 'medium' &&
+    result?.clarificationQuestions?.length > 0 &&
+    !result?.scoreChangeReason;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !loading) onClose?.();
+        if (event.target === event.currentTarget && !loading && !clarifying) onClose?.();
       }}
     >
       <div
@@ -123,7 +132,7 @@ export default function ScamResultModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={loading}
+            disabled={loading || clarifying}
             aria-label="Đóng kết quả kiểm tra"
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -197,9 +206,16 @@ export default function ScamResultModal({
               )}
 
               {result.scoreChangeReason && (
-                <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-                  <span>{result.scoreChangeReason}</span>
+                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                    <span>{result.scoreChangeReason}</span>
+                  </div>
+                  {result.riskLevel === 'medium' && (
+                    <p className="pl-6 text-xs text-risk-medium-text">
+                      Mức rủi ro vẫn ở vùng nghi ngờ. Bạn nên xác minh lại ngoài cuộc trò chuyện (gọi số tổng đài hoặc số người quen đã lưu).
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -249,28 +265,35 @@ export default function ScamResultModal({
 
               {clarifySlot}
 
-              {!clarifySlot &&
-                result.riskLevel === 'medium' &&
-                result.clarificationQuestions?.length > 0 && (
-                  <section
-                    aria-labelledby="clarify-preview-heading"
-                    className="rounded-2xl border border-risk-medium-border bg-risk-medium-bg p-4"
-                  >
-                    <h3 id="clarify-preview-heading" className="text-sm font-semibold text-risk-medium-text">
-                      Câu hỏi làm rõ (vùng nghi ngờ 30 – 69 điểm)
-                    </h3>
-                    <p className="mt-1 text-xs text-risk-medium-text">
-                      Trả lời tối đa 3 câu hỏi xác minh để cập nhật mức rủi ro chính xác hơn.
-                    </p>
-                    <ol className="mt-2.5 space-y-2 text-sm text-slate-900">
-                      {result.clarificationQuestions.slice(0, 3).map((q, idx) => (
-                        <li key={q.questionCode || idx} className="rounded-xl bg-white px-3 py-2 text-xs font-medium">
-                          {idx + 1}. {q.questionText}
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
-                )}
+              {!clarifySlot && showClarification && onSubmitClarification && (
+                <ClarificationStepper
+                  questions={result.clarificationQuestions}
+                  submitting={clarifying}
+                  error={clarifyError}
+                  onSubmit={onSubmitClarification}
+                />
+              )}
+
+              {!clarifySlot && showClarification && !onSubmitClarification && (
+                <section
+                  aria-labelledby="clarify-preview-heading"
+                  className="rounded-2xl border border-risk-medium-border bg-risk-medium-bg p-4"
+                >
+                  <h3 id="clarify-preview-heading" className="text-sm font-semibold text-risk-medium-text">
+                    Câu hỏi làm rõ (vùng nghi ngờ 30 – 69 điểm)
+                  </h3>
+                  <p className="mt-1 text-xs text-risk-medium-text">
+                    Trả lời tối đa 3 câu hỏi xác minh để cập nhật mức rủi ro chính xác hơn.
+                  </p>
+                  <ol className="mt-2.5 space-y-2 text-sm text-slate-900">
+                    {result.clarificationQuestions.slice(0, 3).map((q, idx) => (
+                      <li key={q.questionCode || idx} className="rounded-xl bg-white px-3 py-2 text-xs font-medium">
+                        {idx + 1}. {q.questionText}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
             </>
           )}
         </div>
@@ -285,7 +308,7 @@ export default function ScamResultModal({
                     type="button"
                     disabled={feedbackSubmitting}
                     onClick={() => onFeedback?.(result._id, 'accurate')}
-                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-200 ${
+                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
                       result.userFeedback === 'accurate'
                         ? 'border-risk-low-border bg-risk-low-bg text-risk-low-text'
                         : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-100'
@@ -298,7 +321,7 @@ export default function ScamResultModal({
                     type="button"
                     disabled={feedbackSubmitting}
                     onClick={() => onFeedback?.(result._id, 'inaccurate')}
-                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-200 ${
+                    className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
                       result.userFeedback === 'inaccurate'
                         ? 'border-risk-high-border bg-risk-high-bg text-risk-high-text'
                         : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-100'
@@ -342,7 +365,7 @@ export default function ScamResultModal({
               <button
                 type="button"
                 onClick={onClose}
-                disabled={loading}
+                disabled={loading || clarifying}
                 className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Đóng

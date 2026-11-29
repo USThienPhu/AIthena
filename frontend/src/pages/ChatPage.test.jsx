@@ -56,6 +56,8 @@ function setup(routes = {}) {
     'GET /messages/u2': () => ({ data: [] }),
     'GET /messages/u3': () => ({ data: [] }),
     'GET /messages/u4': () => ({ data: [] }),
+    'POST /blocks': () => ({ data: { blockedId: 'u2', blocked: true } }),
+    'DELETE /blocks/u2': () => ({ data: { blockedId: 'u2', blocked: false } }),
     ...routes,
   });
   render(<ChatPage />, { wrapper: ToastProvider });
