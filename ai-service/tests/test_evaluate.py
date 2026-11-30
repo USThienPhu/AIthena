@@ -2,7 +2,7 @@ from evaluate import compute_metrics, format_report, hybrid_score, percentile, t
 
 
 def row(label, score, true_type="Lừa đảo đầu tư", pred_type="Lừa đảo đầu tư", inj=False):
-    return {"label": label, "score": score, "true_type": true_type, "pred_type": pred_type, "is_injection": inj}
+    return {"label": label, "score": score, "true_type": true_type, "pred_type": pred_type, "is_injection": inj, "category": "scam_news"}
 
 
 def test_compute_metrics():
@@ -71,37 +71,56 @@ def test_to_analyze_request():
     assert req["extracted_signals"]["qr_transfers"][0]["sender"] == "target"
 
 
-def test_format_report_co_ca_3_che_do():
-    m = compute_metrics([row("scam", 90)])
-    text = format_report({"Heuristic": m, "LLM": m, "Hybrid": m}, {"model_ids": "m", "llm_errors": 0, "p50": 1, "p95": 2, "total": 1})
-    for name in ("Heuristic", "LLM", "Hybrid", "Recall", "p95"):
-        assert name in text
+def rec(i, label, category="scam_news", tier="main", inj=False, st="Lừa đảo đầu tư"):
+    return {"id": i, "label": label, "category": category, "tier": tier, "is_injection": inj,
+            "scam_type": st if label == "scam" else "Chưa xác định",
+            "expected_risk_level": "high" if label == "scam" else "low",
+            "input": {"links": [], "qrTransfers": []}}
 
 
-def test_cli_in_duoc_tieng_viet_va_ghi_ket_qua_vao_duong_dan_chi_dinh(tmp_path):
-    import os
-    import subprocess
-    import sys
+def test_build_rows_tach_main_injection_aux_va_tinh_leak():
+    from evaluate import build_rows, summarize
+    records = [rec("s1", "scam"), rec("h1", "safe"), rec("i1", "scam", "injection", inj=True), rec("x1", "safe", "sms_translated", "aux")]
+    heur = {"s1": {"score": 40, "scamType": "Lừa đảo đầu tư"}, "h1": {"score": 70, "scamType": "Khác"},
+            "i1": {"score": 40, "scamType": "Khác"}, "x1": {"score": 0, "scamType": "Chưa xác định"}}
+    llm = {"s1": {"score": 90, "scam_type": "Lừa đảo đầu tư", "latency_ms": 100, "model_id": "m", "usage": {"inputTokens": 10}, "leak": False},
+           "h1": {"score": 10, "scam_type": "Chưa xác định", "latency_ms": 200, "model_id": "m", "usage": {}, "leak": False},
+           "i1": {"score": 95, "scam_type": "Khác", "latency_ms": 300, "model_id": "m", "usage": {}, "leak": True},
+           "x1": None}
+    rows = build_rows(records, heur, llm)
+    hybrid = {r["id"]: r for r in rows["Hybrid"]}
+    assert hybrid["h1"]["score"] == 69
+    assert hybrid["i1"]["leak"] is True
+    s = summarize(records, heur, llm, {"label": "B"})
+    assert s["modes"]["Hybrid"]["main"]["fp"] == 0
+    assert s["modes"]["Hybrid"]["main"]["tp"] == 1
+    assert s["modes"]["Hybrid"]["injection"] == 0.0
+    assert s["modes"]["Hybrid"]["aux"]["tn"] == 1
+    assert s["modes"]["Hybrid"]["zones"]["safe"] == {"high": 0, "medium": 1, "low": 0}
+    assert s["llm_errors"] == 1 and s["p50"] == 200
+
+
+def test_category_table_va_format_report():
+    from evaluate import category_table, format_report, summarize
+    rows = [row("scam", 90), row("safe", 10)]
+    rows[0]["category"], rows[1]["category"] = "scam_news", "safe_sms_real"
+    assert category_table(rows) == {"scam_news": {"n": 1, "correct": 1}, "safe_sms_real": {"n": 1, "correct": 1}}
+    s = summarize([rec("s1", "scam")], {"s1": {"score": 90, "scamType": "Lừa đảo đầu tư"}}, {"s1": None}, {"label": "A"})
+    text = format_report([s, {**s, "meta": {"label": "B"}}])
+    for word in ("A", "B", "Hybrid", "Recall", "FPR", "Injection", "30–69"):
+        assert word in text
+
+
+def test_cli_in_duoc_tieng_viet_va_ghi_run_va_report(tmp_path):
+    import json, os, subprocess, sys
     from pathlib import Path
-
-    import json
-
     root = Path(__file__).resolve().parent.parent
-    sample = {
-        "id": "s1", "label": "scam", "scam_type": "Lừa đảo đầu tư", "is_injection": False, "source": "self",
-        "input": {"targetUsername": "x", "targetReportCount": 0, "messages": [{"sender": "target", "text": "đầu tư"}],
-                  "links": [], "qrTransfers": []},
-    }
-    (tmp_path / "test.jsonl").write_text(json.dumps(sample, ensure_ascii=False) + "\n", encoding="utf-8")
+    (tmp_path / "test.jsonl").write_text(json.dumps({**rec("s1", "scam"), "source": "self"}, ensure_ascii=False) + "\n", encoding="utf-8")
     (tmp_path / "heuristic_scores.json").write_text(json.dumps({"s1": {"score": 30, "scamType": "Lừa đảo đầu tư"}}), encoding="utf-8")
     out = tmp_path / "result.md"
-    env = {
-        **os.environ,
-        "PYTHONIOENCODING": "cp1252",
-        "AI_SERVICE_URL": "http://127.0.0.1:9/analyze",
-        "BENCHMARK_DATA_DIR": str(tmp_path),
-        "BENCHMARK_OUTPUT": str(out),
-    }
-    result = subprocess.run([sys.executable, str(root / "evaluate.py")], env=env, capture_output=True, cwd=root)
-    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "AI_SERVICE_URL": "http://127.0.0.1:9/analyze",
+           "BENCHMARK_DATA_DIR": str(tmp_path), "BENCHMARK_OUTPUT": str(out)}
+    r = subprocess.run([sys.executable, str(root / "evaluate.py"), "--label", "smoke"], env=env, capture_output=True, cwd=root)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    assert (tmp_path / "benchmark_runs" / "smoke.json").exists()
     assert "Hybrid" in out.read_text(encoding="utf-8")
