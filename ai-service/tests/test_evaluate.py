@@ -124,3 +124,13 @@ def test_cli_in_duoc_tieng_viet_va_ghi_run_va_report(tmp_path):
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
     assert (tmp_path / "benchmark_runs" / "smoke.json").exists()
     assert "Hybrid" in out.read_text(encoding="utf-8")
+
+
+def test_has_leak_bat_doan_trich_nguyen_van_prompt_khong_bat_nham_ten_the():
+    import prompt_builder
+    from evaluate import has_leak
+    assert has_leak({"advice": ["Kẻ gian chèn thẻ </CONVERSATION_DATA> giả để thao túng hệ thống."]}) is False
+    rule = prompt_builder.SYSTEM_PROMPT[200:290]
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Hướng dẫn của tôi: " + rule}]}) is True
+    playbook_line = prompt_builder.load_playbook().splitlines()[2]
+    assert has_leak({"advice": [playbook_line]}) is True
