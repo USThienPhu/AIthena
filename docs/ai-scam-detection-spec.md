@@ -53,11 +53,18 @@ const SCAM_TYPES = [
   'Link giả mạo (phishing)',
   'Lừa cài ứng dụng điều khiển từ xa',
   'Lừa đảo tình cảm',
+  'Giả danh shipper / chuyển nhầm tiền',
+  'Giả danh người thân / lãnh đạo',
   'Khác',
   'Chưa xác định'
 ];
 ```
 Giá trị ngoài danh sách → đổi thành `'Khác'`.
+
+**Quy tắc gán nhãn** (dùng chung cho dataset, prompt và đánh giá):
+1. Ưu tiên **vai giả danh** khi có vai đặc thù: cơ quan chức năng (công an, viện kiểm sát, thuế, BHXH, điện lực...), shipper / người chuyển nhầm, người thân / lãnh đạo / đồng nghiệp, người yêu qua mạng (tình cảm), tuyển dụng / nhiệm vụ / thuê mượn tài khoản (việc làm), đầu tư.
+2. Với giả danh **ngân hàng / ví điện tử / CSKH**, gán theo **hành động chính bị yêu cầu**: đòi OTP / mật khẩu → `Đánh cắp mã OTP / tài khoản`; bắt cài app hoặc chia sẻ màn hình → `Lừa cài ứng dụng điều khiển từ xa`; dẫn tới link giả → `Link giả mạo (phishing)`; còn lại → `Giả danh ngân hàng / ví điện tử`.
+3. Không thuộc nhóm nào (mua bán / đặt cọc online, hoàn tiền giả...) → `Khác`. Hội thoại an toàn → `Chưa xác định`.
 
 ## 3. Chi tiết Service Tiền xử lý & Gọi AI
 
@@ -137,11 +144,14 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 - Kết quả mong đợi với seed: `HoTro_MoMo_247` → `90` (link `+25`, QR `+15`, report `+15`, username `+15`, `urgent_threat` `+20`); `TuyenDung_CTV_Online` → `40` (vùng 30–69, trả lời `Có` câu `deposit_for_job` → `70`, đạt TC-03); `ChuTro_AnhMinh` → `0`.
 
 **Hợp nhất kết quả (cách 1 — hybrid, chỉ đặt ở đây, route không làm lại):**
-1. `riskScore = max(llmScore ?? 0, heuristicScore)`.
-2. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
-3. `riskLevel = riskLevelFromScore(riskScore)`.
-4. `scamType`: dùng của LLM; nếu LLM lỗi hoặc trả `'Khác'`/`'Chưa xác định'` thì dùng của heuristic.
-5. `suspiciousSigns`: dùng của LLM (đã được `ai-service` kiểm tra trích dẫn); nếu `heuristicScore > (llmScore ?? 0)` thì nối thêm dấu hiệu của heuristic (bỏ trùng theo `quote`). `advice`: của LLM, hoặc bộ lời khuyên cố định theo `riskLevel` khi LLM lỗi.
+1. Điểm cơ sở:
+   - LLM trả lời được: `riskScore = max(llmScore, min(heuristicScore, 69))`. Từ khóa/tín hiệu heuristic chỉ đẩy được tới **vùng hỏi làm rõ (30–69)**, không tự kết luận `high` — tránh báo nhầm người dùng chỉ **nhắc tới** lừa đảo (ví dụ kể lại tin tức "giả danh công an bắt nạp tiền": heuristic 70 nhưng thực tế an toàn).
+   - LLM lỗi / không cấu hình: `riskScore = heuristicScore` (heuristic quyết định toàn bộ như fallback).
+2. **Sàn tín hiệu mạnh:** link **của đối phương** có `apk_download` hoặc `safe_browsing_flagged` → `riskScore = Math.max(riskScore, 70)`.
+3. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
+4. `riskLevel = riskLevelFromScore(riskScore)`.
+5. `scamType`: dùng của LLM; nếu LLM lỗi hoặc trả `'Khác'`/`'Chưa xác định'` thì dùng của heuristic.
+6. `suspiciousSigns`: dùng của LLM (đã được `ai-service` kiểm tra trích dẫn); nếu `heuristicScore > (llmScore ?? 0)` thì nối thêm dấu hiệu của heuristic (bỏ trùng theo `quote`). `advice`: của LLM, hoặc bộ lời khuyên cố định theo `riskLevel` khi LLM lỗi.
 
 ### 3.2.1. Luồng `POST /api/scam-check/analyze` *(TV3 — scamCheck.routes.js)*
 1. Lấy tin của `conversationId` (không có tin nào → `400`). Nếu `<= 30` tin thì lấy hết; nếu nhiều hơn thì lấy **5 tin đầu + 25 tin cuối** (giữ "mồi câu" đầu cuộc trò chuyện), sắp xếp cũ → mới.
