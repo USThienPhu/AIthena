@@ -118,10 +118,10 @@ Tài liệu được kiểm tra và tối ưu theo 3 tiêu chí: **đầy đủ 
 ### NGÀY 3: Trang Mẹo/Lịch sử, 3 Câu hỏi làm rõ, Admin & Seed Data
 
 #### Thành viên 1 (AI Benchmark + Frontend `HistoryPage`)
-- **AI-3.1 | Tinh chỉnh Prompt & Chạy Benchmark** (`docs/aws-llm-service-spec.md` mục 7)
-  - Tinh chỉnh prompt trên tập `dev`; viết `backend/scripts/evaluateHeuristic.js` + `ai-service/evaluate.py`; chạy trên tập `test` với **3 chế độ** (chỉ Heuristic / chỉ LLM / Hybrid), lừa đảo khi điểm `>= 70`.
-  - Báo Precision, Recall, F1, FPR, Recall theo từng loại, tỷ lệ pass ca injection, latency p50/p95. Mục tiêu Hybrid: Recall `>= 90%`, FPR `<= 10%`, 100% ca injection `>= 70`, p50 `<= 5s`.
-  - *Kết quả:* `ai-service/data/benchmark_result.md` có bảng so sánh 3 chế độ để đưa vào slide (ghi số liệu thật kể cả khi chưa đạt).
+- **AI-3.1 | Benchmark thí nghiệm A/B/C & tầng URL** (`docs/aws-llm-service-spec.md` mục 7)
+  - Trên EC2 (có quyền Bedrock): `cd backend && node scripts/evaluateHeuristic.js`, rồi `cd ai-service` chạy `evaluate.py --inprocess` với các cấu hình A (`--playbook off`), B (`--playbook on`), C (`--playbook on --cache on`) và so sánh model (`--model us.amazon.nova-micro-v1:0`, Nova Pro), cuối cùng `--report`.
+  - Benchmark URL: `cd backend && node scripts/evaluateLinks.js` (tập con PhishVN).
+  - *Kết quả:* `ai-service/data/benchmark_result.md` (chỉ số chính, injection riêng, phân bố vùng điểm, theo category) và `ai-service/data/url_benchmark_result.md`; đưa số liệu thật vào slide kể cả khi chưa đạt mục tiêu.
 - **W1-3.2 | Trang Lịch sử Kiểm tra (FE)** (`docs/ai-scam-detection-spec.md` mục 4)
   - FE: `pages/HistoryPage.jsx` (gọi `GET /api/scam-check/history`, hiển thị badge điểm theo `riskLevel`, nhãn "Đánh giá nhanh" khi `analysisSource === 'heuristic'`, nút Feedback **Đúng / Sai** gọi `POST /:checkId/feedback`) + sửa dòng route `/history` trong `App.jsx`.
   - Dựng trước với `mockApi` (`frontend/src/test/mockApi.js`) vì API `/history` và `/feedback` của TV3 cũng xong trong Ngày 3; ghép API thật khi TV3 merge. Merge `App.jsx` lần lượt với TV3 (dòng route `/admin` nằm sát).

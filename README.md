@@ -128,6 +128,24 @@ Lưu lịch sử vào MongoDB (scam_checks)
 - **Chống Prompt Injection (nhiều lớp):** tin nhắn được làm sạch (xóa thẻ giả, ký tự vô hình) và đưa vào dạng JSON trong vùng `<CONVERSATION_DATA>`; LLM không có quyền hành động; output được kiểm tra schema và trích dẫn; điểm cuối được hợp nhất với Heuristic và Blacklist nên LLM bị thao túng cũng không thể hạ cảnh báo của các tín hiệu chắc chắn; bộ test có các ca injection chạy tự động.
 - AI Service không ghi log nội dung tin nhắn.
 
+## 9.1. Đánh giá chất lượng AI (Evaluation)
+
+- **Tập test** (`ai-service/data/test.jsonl`): hội thoại viết theo các vụ lừa đảo thật được báo chí cảnh báo, SMS thật từ dataset công khai (CC BY 4.0), mẫu "người tốt trông giống lừa đảo", ca lệch QR/hội thoại và các ca prompt injection. Nguồn và license: `ai-service/data/SOURCES.md`.
+- **Thí nghiệm:** (A) Nova Lite không sổ tay, (B) có sổ tay tri thức lừa đảo Việt Nam, (C) có sổ tay + prompt caching; so sánh thêm Nova Micro / Lite / Pro. Mỗi run chấm theo 3 chế độ: chỉ heuristic, chỉ LLM, hybrid.
+- **Chỉ số:** Precision, Recall, F1, FPR ở ngưỡng 70; phân bố 3 vùng điểm; tỷ lệ chống injection (tính riêng); độ trễ p50/p95; số token. Benchmark riêng tầng URL trên PhishVN.
+- Kết quả: `ai-service/data/benchmark_result.md`, `ai-service/data/url_benchmark_result.md`.
+
+## 9.2. Khi có lỗi (Failure modes)
+
+| Tình huống | Hệ thống xử lý |
+|---|---|
+| AI trả JSON sai | Sửa JSON, thử lại 1 lần; vẫn sai thì backend dùng điểm heuristic và gắn nhãn "Đánh giá nhanh" |
+| AI chậm / Bedrock lỗi / hết hạn mức | Thử model dự phòng (nếu còn thời gian), quá 6s thì dừng; backend dùng heuristic |
+| AI bị thao túng bởi nội dung tin nhắn | Tin nhắn được làm sạch và đưa vào dạng JSON; trích dẫn bịa bị loại; tín hiệu chắc chắn (Blacklist đã xác nhận, link `.apk`) vẫn giữ mức cảnh báo |
+| Heuristic bắt nhầm từ khóa | Khi AI trả lời được, heuristic chỉ đẩy tới vùng hỏi làm rõ, không tự kết luận nguy cơ cao |
+| Google Safe Browsing lỗi / hết quota | Bỏ qua, vẫn dùng heuristic link nội bộ và Blacklist |
+| Không đọc được QR | Phân tích dựa trên nội dung hội thoại và link |
+
 ## 10. Tài liệu dự án & Tổ chức nhóm (3 người - 4 ngày)
 
 Dự án được tổ chức theo hướng **AI-Driven Development** với các tài liệu đi kèm:

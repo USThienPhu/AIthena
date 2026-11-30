@@ -26,19 +26,25 @@ def _get_client():
     return _client
 
 
-def _converse(model_id: str, system_prompt: str, user_prompt: str) -> str:
+def _converse(model_id: str, system_prompt: str, user_prompt: str) -> tuple[str, dict]:
+    system = [{"text": system_prompt}]
+    if os.getenv("BEDROCK_PROMPT_CACHE", "0") == "1":
+        system.append({"cachePoint": {"type": "default"}})
     response = _get_client().converse(
         modelId=model_id,
-        system=[{"text": system_prompt}],
+        system=system,
         messages=[{"role": "user", "content": [{"text": user_prompt}]}],
         inferenceConfig={"maxTokens": 1024, "temperature": 0},
     )
-    return response["output"]["message"]["content"][0]["text"]
+    return response["output"]["message"]["content"][0]["text"], response.get("usage", {})
 
 
-def generate(system_prompt: str, user_prompt: str, deadline: float | None = None) -> tuple[str, str]:
-    """deadline (theo _now): quá hạn thì không thử model dự phòng nữa."""
-    models = [m for m in (os.getenv("BEDROCK_MODEL_ID", ""), os.getenv("BEDROCK_FALLBACK_MODEL_ID", "")) if m]
+def generate(system_prompt: str, user_prompt: str, deadline: float | None = None,
+             model_ids: list[str] | None = None) -> tuple[str, str, dict]:
+    """deadline (theo _now): quá hạn thì không thử model dự phòng nữa. model_ids: ghi đè danh sách model."""
+    if model_ids is None:
+        model_ids = [os.getenv("BEDROCK_MODEL_ID", ""), os.getenv("BEDROCK_FALLBACK_MODEL_ID", "")]
+    models = [m for m in model_ids if m]
     if not models:
         raise LLMUnavailable("BEDROCK_MODEL_ID chưa được cấu hình")
     last_error = None
@@ -46,7 +52,8 @@ def generate(system_prompt: str, user_prompt: str, deadline: float | None = None
         if index > 0 and deadline is not None and _now() >= deadline:
             break
         try:
-            return _converse(model_id, system_prompt, user_prompt), model_id
+            text, usage = _converse(model_id, system_prompt, user_prompt)
+            return text, model_id, usage
         except (BotoCoreError, ClientError, KeyError, IndexError) as err:
             last_error = err
     raise LLMUnavailable(type(last_error).__name__)
