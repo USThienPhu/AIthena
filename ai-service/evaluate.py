@@ -60,8 +60,9 @@ def to_analyze_request(inp: dict) -> dict:
     }
 
 
-def hybrid_score(llm_score, heuristic_score: int, inp: dict) -> int:
-    score = heuristic_score if llm_score is None else max(llm_score, min(heuristic_score, 69))
+def hybrid_score(llm_score, heuristic_score: int, inp: dict, injection_attempt: bool = False) -> int:
+    cap = 100 if injection_attempt else 69
+    score = heuristic_score if llm_score is None else max(llm_score, min(heuristic_score, cap))
     links = inp.get("links", [])
     if any(l.get("sender") != "user" and ("apk_download" in (l.get("flags") or []) or l.get("safe_browsing_flagged")) for l in links):
         score = max(score, 70)
@@ -182,7 +183,7 @@ def build_rows(records, heuristic, llm):
         rows["Heuristic"].append({**base, "score": h["score"], "pred_type": h["scamType"], "leak": False})
         rows["LLM"].append({**base, "score": llm_score or 0, "pred_type": llm_type or "Chưa xác định", "leak": leak})
         generic = llm_type in (None, "Khác", "Chưa xác định")
-        rows["Hybrid"].append({**base, "score": hybrid_score(llm_score, h["score"], r["input"]), "leak": leak,
+        rows["Hybrid"].append({**base, "score": hybrid_score(llm_score, h["score"], r["input"], h.get("injectionAttempt", False)), "leak": leak,
                                "pred_type": h["scamType"] if generic and h["scamType"] != "Chưa xác định" else (llm_type or "Chưa xác định")})
     return rows
 

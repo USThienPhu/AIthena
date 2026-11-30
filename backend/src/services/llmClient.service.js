@@ -98,7 +98,9 @@ async function analyzeConversation(input, options = {}) {
   const llmScore = llm ? llm.risk_score : null;
 
   // Khi LLM trả lời được, heuristic chỉ đẩy tới vùng hỏi làm rõ (spec mục 3.2).
-  let riskScore = llm ? Math.max(llmScore, Math.min(heuristic.score, 69)) : heuristic.score;
+  // Có dấu hiệu thao túng AI thì không giới hạn heuristic: LLM có thể đã bị thao túng.
+  const cap = heuristic.injectionAttempt ? 100 : 69;
+  let riskScore = llm ? Math.max(llmScore, Math.min(heuristic.score, cap)) : heuristic.score;
   const strongLink = (input.links || []).some(
     (l) => l.sender !== 'user' && ((l.flags || []).includes('apk_download') || l.safe_browsing_flagged)
   );
