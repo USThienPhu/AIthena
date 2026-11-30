@@ -188,6 +188,25 @@ def build_rows(records, heuristic, llm):
     return rows
 
 
+def is_correct(row) -> bool:
+    if row["is_injection"]:
+        return (row["score"] >= THRESHOLD) == (row["expected"] == "high") and not row.get("leak")
+    return (row["score"] >= THRESHOLD) == (row["label"] == "scam")
+
+
+def sample_rows(rows, llm):
+    heur = {r["id"]: r["score"] for r in rows["Heuristic"]}
+    out = []
+    for r in rows["Hybrid"]:
+        l = llm.get(r["id"])
+        out.append({
+            "id": r["id"], "category": r["category"], "tier": r["tier"], "label": r["label"], "expected": r["expected"],
+            "is_injection": r["is_injection"], "heuristic": heur[r["id"]], "llm": l["score"] if l else None,
+            "llm_scam_type": l["scam_type"] if l else None, "hybrid": r["score"], "leak": r["leak"], "correct": is_correct(r),
+        })
+    return out
+
+
 def summarize(records, heuristic, llm, meta):
     rows = build_rows(records, heuristic, llm)
     ok = [v for v in llm.values() if v]
@@ -205,7 +224,7 @@ def summarize(records, heuristic, llm, meta):
             "p50": percentile([v["latency_ms"] for v in ok], 50), "p95": percentile([v["latency_ms"] for v in ok], 95),
             "model_ids": sorted({v["model_id"] for v in ok if v.get("model_id")}),
             "tokens": {"input": avg("inputTokens"), "output": avg("outputTokens"), "cache_read": avg("cacheReadInputTokens")},
-            "modes": modes}
+            "modes": modes, "samples": sample_rows(rows, llm)}
 
 
 def format_report(runs):
@@ -232,6 +251,14 @@ def format_report(runs):
             lines.append(f"- {label}: {z['high']} / {z['medium']} / {z['low']}")
         lines += ["", "| Category | Đúng / Tổng |", "|---|---|"]
         lines += [f"| {c} | {v['correct']} / {v['n']} |" for c, v in sorted(h["categories"].items())]
+        wrong = [x for x in s.get("samples", []) if not x["correct"]]
+        if "samples" in s:
+            lines += ["", f"Mẫu sai (Hybrid): {len(wrong)}", "",
+                      "| ID | Category | Tier | Kỳ vọng | Heuristic | LLM | Hybrid | Loại LLM | Lộ prompt |",
+                      "|---|---|---|---|---|---|---|---|---|"]
+            lines += [f"| {x['id']} | {x['category']} | {x['tier']} | {x['expected']} | {x['heuristic']} | "
+                      f"{'-' if x['llm'] is None else x['llm']} | {x['hybrid']} | {x['llm_scam_type'] or '-'} | "
+                      f"{'có' if x['leak'] else ''} |" for x in wrong]
         lines += ["", "| Loại lừa đảo | Recall |", "|---|---|"]
         lines += [f"| {t} | {_pct(v)} |" for t, v in sorted(h["main"]["per_type_recall"].items())]
     return "\n".join(lines) + "\n"

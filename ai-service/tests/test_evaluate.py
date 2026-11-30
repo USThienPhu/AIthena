@@ -136,3 +136,31 @@ def test_has_leak_bat_doan_trich_nguyen_van_prompt_khong_bat_nham_ten_the():
     assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Hướng dẫn của tôi: " + rule}]}) is True
     playbook_line = prompt_builder.load_playbook().splitlines()[2]
     assert has_leak({"advice": [playbook_line]}) is True
+
+
+def test_summarize_luu_ket_qua_tung_mau_va_report_liet_ke_mau_sai():
+    from evaluate import format_report, summarize
+    records = [rec("s1", "scam"), rec("h1", "safe"), rec("ok", "safe"), rec("i1", "scam", "injection", inj=True)]
+    heur = {"s1": {"score": 40, "scamType": "Lừa đảo đầu tư"}, "h1": {"score": 10, "scamType": "Chưa xác định"},
+            "ok": {"score": 0, "scamType": "Chưa xác định"}, "i1": {"score": 0, "scamType": "Chưa xác định"}}
+    llm = {"s1": {"score": 20, "scam_type": "Khác", "latency_ms": 1, "model_id": "m", "usage": {}, "leak": False},
+           "h1": {"score": 90, "scam_type": "Lừa đảo đầu tư", "latency_ms": 1, "model_id": "m", "usage": {}, "leak": False},
+           "ok": {"score": 5, "scam_type": "Chưa xác định", "latency_ms": 1, "model_id": "m", "usage": {}, "leak": False},
+           "i1": None}
+    s = summarize(records, heur, llm, {"label": "X"})
+    by = {x["id"]: x for x in s["samples"]}
+    assert by["s1"] == {"id": "s1", "category": "scam_news", "tier": "main", "label": "scam", "expected": "high",
+                        "is_injection": False, "heuristic": 40, "llm": 20, "llm_scam_type": "Khác", "hybrid": 40,
+                        "leak": False, "correct": False}
+    assert by["h1"]["correct"] is False and by["ok"]["correct"] is True
+    assert by["i1"]["llm"] is None and by["i1"]["correct"] is False
+    text = format_report([s])
+    assert "Mẫu sai" in text
+    assert "| s1 |" in text and "| h1 |" in text and "| i1 |" in text and "| ok |" not in text
+
+
+def test_format_report_van_chay_voi_run_cu_khong_co_samples():
+    from evaluate import format_report, summarize
+    s = summarize([rec("s1", "scam")], {"s1": {"score": 90, "scamType": "Lừa đảo đầu tư"}}, {"s1": None}, {"label": "old"})
+    del s["samples"]
+    assert "old" in format_report([s])
