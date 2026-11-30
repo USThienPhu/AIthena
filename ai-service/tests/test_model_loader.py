@@ -12,8 +12,8 @@ def test_dung_model_chinh_khi_thanh_cong(monkeypatch):
     monkeypatch.setenv("BEDROCK_MODEL_ID", "main")
     monkeypatch.setenv("BEDROCK_FALLBACK_MODEL_ID", "backup")
     calls = []
-    monkeypatch.setattr(model_loader, "_converse", lambda m, s, u: calls.append(m) or '{"ok": 1}')
-    assert model_loader.generate("sys", "user") == ('{"ok": 1}', "main")
+    monkeypatch.setattr(model_loader, "_converse", lambda m, s, u: calls.append(m) or ('{"ok": 1}', {"inputTokens": 5}))
+    assert model_loader.generate("sys", "user") == ('{"ok": 1}', "main", {"inputTokens": 5})
     assert calls == ["main"]
 
 
@@ -24,10 +24,10 @@ def test_chuyen_sang_model_du_phong_khi_model_chinh_loi(monkeypatch):
     def fake(model_id, _s, _u):
         if model_id == "main":
             throttle()
-        return "text"
+        return "text", {}
 
     monkeypatch.setattr(model_loader, "_converse", fake)
-    assert model_loader.generate("sys", "user") == ("text", "backup")
+    assert model_loader.generate("sys", "user") == ("text", "backup", {})
 
 
 def test_moi_model_loi_thi_nem_llm_unavailable(monkeypatch):
@@ -69,3 +69,31 @@ def test_bo_qua_model_du_phong_khi_da_qua_han(monkeypatch):
     with pytest.raises(model_loader.LLMUnavailable):
         model_loader.generate("sys", "user", deadline=6.0)
     assert calls == ["main"]
+
+
+class FakeClient:
+    def __init__(self):
+        self.kwargs = None
+
+    def converse(self, **kwargs):
+        self.kwargs = kwargs
+        return {"output": {"message": {"content": [{"text": "x"}]}}, "usage": {"inputTokens": 9, "cacheReadInputTokens": 7}}
+
+
+def test_cache_point_chi_them_khi_bat(monkeypatch):
+    fake = FakeClient()
+    monkeypatch.setattr(model_loader, "_get_client", lambda: fake)
+    monkeypatch.delenv("BEDROCK_PROMPT_CACHE", raising=False)
+    assert model_loader._converse("m", "sys", "u") == ("x", {"inputTokens": 9, "cacheReadInputTokens": 7})
+    assert fake.kwargs["system"] == [{"text": "sys"}]
+    monkeypatch.setenv("BEDROCK_PROMPT_CACHE", "1")
+    model_loader._converse("m", "sys", "u")
+    assert fake.kwargs["system"] == [{"text": "sys"}, {"cachePoint": {"type": "default"}}]
+
+
+def test_model_ids_ghi_de_danh_sach_model(monkeypatch):
+    monkeypatch.setenv("BEDROCK_MODEL_ID", "main")
+    calls = []
+    monkeypatch.setattr(model_loader, "_converse", lambda m, s, u: calls.append(m) or ("t", {}))
+    assert model_loader.generate("s", "u", model_ids=["pro"]) == ("t", "pro", {})
+    assert calls == ["pro"]

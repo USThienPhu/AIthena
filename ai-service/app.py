@@ -5,6 +5,7 @@ import os
 import re
 import time
 import uuid
+from dataclasses import dataclass
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -55,15 +56,27 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/analyze", response_model=AnalyzeResult)
-def analyze(req: AnalyzeRequest, x_api_key: Optional[str] = Header(default=None)):
-    expected = os.getenv("AWS_LLM_API_KEY", "")
-    if not expected or x_api_key != expected:
-        raise HTTPException(status_code=401, detail="UNAUTHORIZED")
+class AnalysisFailed(Exception):
+    """Không có kết quả hợp lệ từ LLM."""
 
+
+@dataclass
+class AnalysisOutcome:
+    result: AnalyzeResult
+    latency_ms: int
+    usage: dict
+
+
+def playbook_enabled() -> bool:
+    return os.getenv("PLAYBOOK_ENABLED", "1") != "0"
+
+
+def run_analysis(req: AnalyzeRequest, use_playbook: bool | None = None,
+                 model_ids: list[str] | None = None) -> AnalysisOutcome:
     request_id = uuid.uuid4().hex[:8]
     started = _now()
     deadline = started + RETRY_CUTOFF_S
+    system = prompt_builder.system_prompt(playbook_enabled() if use_playbook is None else use_playbook)
     user_prompt = prompt_builder.build_user_prompt(req)
     texts = prompt_builder.conversation_texts(req)
 
@@ -73,23 +86,31 @@ def analyze(req: AnalyzeRequest, x_api_key: Optional[str] = Header(default=None)
             break
         prompt = user_prompt if attempt == 1 else user_prompt + RETRY_SUFFIX
         try:
-            raw, model_id = model_loader.generate(prompt_builder.SYSTEM_PROMPT, prompt, deadline=deadline)
+            raw, model_id, usage = model_loader.generate(system, prompt, deadline=deadline, model_ids=model_ids)
         except model_loader.LLMUnavailable as err:
             logger.warning("rid=%s llm_unavailable error=%s", request_id, err)
-            raise HTTPException(status_code=502, detail="LLM_UNAVAILABLE")
+            raise AnalysisFailed(str(err)) from err
         try:
             result = postprocess(repair_json(raw), texts, model_id)
         except (ValueError, ValidationError) as err:
             logger.warning("rid=%s invalid_json attempt=%d error=%s", request_id, attempt, type(err).__name__)
             continue
+        latency_ms = int((_now() - started) * 1000)
         logger.info(
-            "rid=%s ok model=%s messages=%d prompt_chars=%d latency_ms=%d",
-            request_id,
-            model_id,
-            len(req.messages),
-            len(prompt),
-            int((_now() - started) * 1000),
+            "rid=%s ok model=%s messages=%d prompt_chars=%d in_tokens=%s out_tokens=%s cache_read=%s latency_ms=%d",
+            request_id, model_id, len(req.messages), len(prompt),
+            usage.get("inputTokens"), usage.get("outputTokens"), usage.get("cacheReadInputTokens", 0), latency_ms,
         )
-        return result
+        return AnalysisOutcome(result=result, latency_ms=latency_ms, usage=usage)
+    raise AnalysisFailed("invalid_json")
 
-    raise HTTPException(status_code=502, detail="LLM_UNAVAILABLE")
+
+@app.post("/analyze", response_model=AnalyzeResult)
+def analyze(req: AnalyzeRequest, x_api_key: Optional[str] = Header(default=None)):
+    expected = os.getenv("AWS_LLM_API_KEY", "")
+    if not expected or x_api_key != expected:
+        raise HTTPException(status_code=401, detail="UNAUTHORIZED")
+    try:
+        return run_analysis(req).result
+    except AnalysisFailed:
+        raise HTTPException(status_code=502, detail="LLM_UNAVAILABLE")

@@ -34,14 +34,17 @@ def client(monkeypatch):
 
 def fake_generate(monkeypatch, replies):
     prompts = []
+    systems = []
 
-    def fake(system_prompt, user_prompt, deadline=None):
+    def fake(system_prompt, user_prompt, deadline=None, model_ids=None):
         prompts.append(user_prompt)
+        systems.append(system_prompt)
         reply = replies[len(prompts) - 1]
         if isinstance(reply, Exception):
             raise reply
-        return reply, "model-main"
+        return reply, "model-main", {"inputTokens": 100, "outputTokens": 20, "cacheReadInputTokens": 80}
 
+    fake.systems = systems
     monkeypatch.setattr(model_loader, "generate", fake)
     return prompts
 
@@ -110,12 +113,45 @@ def test_khong_retry_json_khi_da_qua_ngan_sach_thoi_gian(client, monkeypatch):
     monkeypatch.setattr(app_module, "_now", lambda: clock["t"])
     prompts = []
 
-    def slow_bad(system_prompt, user_prompt, deadline=None):
+    def slow_bad(system_prompt, user_prompt, deadline=None, model_ids=None):
         prompts.append(user_prompt)
         clock["t"] += 7.0
-        return "không phải json", "model-main"
+        return "không phải json", "model-main", {}
 
     monkeypatch.setattr(model_loader, "generate", slow_bad)
     res = client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"})
     assert res.status_code == 502
     assert len(prompts) == 1
+
+
+def test_so_tay_bat_mac_dinh_tat_bang_bien_moi_truong(client, monkeypatch):
+    import prompt_builder
+    monkeypatch.delenv("PLAYBOOK_ENABLED", raising=False)
+    fake_generate(monkeypatch, [json.dumps(VALID)])
+    client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"})
+    assert prompt_builder.PLAYBOOK_HEADER in model_loader.generate.systems[0]
+    monkeypatch.setenv("PLAYBOOK_ENABLED", "0")
+    fake_generate(monkeypatch, [json.dumps(VALID)])
+    client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"})
+    assert model_loader.generate.systems[0] == prompt_builder.SYSTEM_PROMPT
+
+
+def test_run_analysis_tra_usage_va_ghi_de_model(monkeypatch):
+    from schemas import AnalyzeRequest
+    seen = {}
+
+    def fake(system_prompt, user_prompt, deadline=None, model_ids=None):
+        seen["model_ids"] = model_ids
+        return json.dumps(VALID), "pro", {"inputTokens": 3}
+
+    monkeypatch.setattr(model_loader, "generate", fake)
+    out = app_module.run_analysis(AnalyzeRequest(**BODY), use_playbook=False, model_ids=["pro"])
+    assert out.result.model_id == "pro" and out.usage == {"inputTokens": 3}
+    assert seen["model_ids"] == ["pro"] and out.latency_ms >= 0
+
+
+def test_run_analysis_that_bai_nem_analysis_failed(monkeypatch):
+    from schemas import AnalyzeRequest
+    fake_generate(monkeypatch, ["{sai", "{sai"])
+    with pytest.raises(app_module.AnalysisFailed):
+        app_module.run_analysis(AnalyzeRequest(**BODY))
