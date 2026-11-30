@@ -54,11 +54,12 @@ Attribution CC BY 4.0: giữ tên tác giả, link và license như bảng trên
 | https://vietnamnet.vn/chuyen-gia-a05-canh-bao-4-hinh-thuc-lua-dao-truc-tuyen-dip-tet-binh-ngo-2026-2486246.html | A05: lưu trú/vé giả, thanh lý tour, email giả, quà tri ân + nhiệm vụ (1/2026) |
 | https://www.momo.vn/blog/momo-canh-bao-lua-dao-c198dt2873 | MoMo: mạo danh nhân viên, Ví Trả Sau/Vay nhanh, trúng thưởng, app "MoMo Pro" |
 | https://dongnai.gov.vn/vi/news/phong-chong-toi-pham-canh-bao-toi-pham/canh-bao-tinh-trang-thue-nguoi-viet-nam-mo-tai-khoan-lap-cong-ty-de-rua-tien-cho-cac-hoat-dong-lua-dao-chiem-doat-tai-san-54108.html | Quà tri ân/nhiệm vụ, thuê người đứng tên công ty, mở tài khoản (7/2025) |
-| https://genk.vn/ngan-hang-khuyen-cao-khach-hang-khong-thuc-hien-cac-giao-dich-chuyen-khoan-noi-dung-sau-165261129172301444.chn | LPBank: định danh/hoàn thuế giả, việc nhẹ lương cao, đầu tư, lừa lần hai, cọc đơn hàng quân đội, livestream (11/2026) |
 | https://thanhnien.vn/acb-canh-bao-30-kich-ban-lua-dao-truc-tuyen-pho-bien-tai-viet-nam-185260623105131392.htm | ACB: deepfake người thân, giả cơ quan/ngân hàng, chiếm tài khoản MXH, khóa SIM, hoàn học phí (6/2026) |
 | https://www.momo.vn/an-toan-bao-mat/blog/cach-nhan-biet-lua-dao-tren-mang-5160 | MoMo: giả cơ quan nhà nước, deepfake, tin nhắn/link giả, kích hoạt ví trả sau, trang giả (10/2026) |
 | https://nhandan.vn/ocop/6-quy-tac-vang-de-khong-tro-thanh-nan-nhan-khi-toi-pham-mang-loi-dung-ai-post944613.html | 6 quy tắc phòng lừa đảo dùng AI (2/2026) |
 | https://nhandan.vn/ocop/du-bao-diem-nong-lua-dao-truc-tuyen-nam-2026-post945312.html | Dự báo 2026: lừa đảo đa kênh, AI hóa vận hành (2/2026) |
+
+Đã loại khỏi Nhóm B: bài genk.vn về khuyến cáo của LPBank (29/11/2026) vì là bản đăng lại cùng câu chuyện với nguồn của SCAM-NEWS-19 (cafef.vn) — một câu chuyện đăng trên nhiều trang được tính là **một** nguồn.
 
 ## 4. Mẫu tự viết
 
@@ -66,7 +67,7 @@ Attribution CC BY 4.0: giữ tên tác giả, link và license như bảng trên
 
 ## 5. Quy tắc
 
-1. Nhóm A chỉ cho test; Nhóm B chỉ cho sổ tay (có test tự động kiểm tra).
+1. Nhóm A chỉ cho test; Nhóm B chỉ cho sổ tay (có test tự động kiểm tra, kể cả phát hiện bài đăng lại trên trang khác qua slug URL).
 2. Không chép nguyên văn bài báo vào repo.
 3. Không có PII thật; URL lừa đảo trong SMS dataset là dữ liệu gốc của dataset (giữ nguyên để heuristic chạy, không truy cập).
 4. Dev và test không trùng nhau (Jaccard trên tập từ `>= 0.85` bị `validate_dataset.py` báo lỗi).

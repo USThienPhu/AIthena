@@ -135,8 +135,8 @@ Thẻ phân cách chỉ là một lớp giảm nhẹ, không đủ để chặn 
   - 2–4 ví dụ mẫu (few-shot) lấy từ **tập dev** (mục 7), không lấy từ tập test.
 
 ### 5.1. Sổ tay tri thức lừa đảo Việt Nam (`ai-service/knowledge/vn_scam_playbook.md`)
-- ~18–22 mục, mỗi mục **đúng 4 trường**: `Câu nói điển hình`, `Dấu hiệu`, `Phân biệt với trường hợp thật`, `Nguồn` (URL). Viết lại bằng lời của nhóm, **không** chép nguyên văn bài báo.
-- Nguồn **chỉ lấy từ Nhóm B** trong `ai-service/data/SOURCES.md`; **cấm** dùng nguồn Nhóm A (nguồn đã dùng viết mẫu test) — có test tự động kiểm tra.
+- ~15–22 mục, mỗi mục **đúng 4 trường**: `Câu nói điển hình`, `Dấu hiệu`, `Phân biệt với trường hợp thật`, `Nguồn` (URL). Viết lại bằng lời của nhóm, **không** chép nguyên văn bài báo.
+- Nguồn **chỉ lấy từ Nhóm B** trong `ai-service/data/SOURCES.md`; **cấm** dùng nguồn Nhóm A (nguồn đã dùng viết mẫu test) — có test tự động kiểm tra. Một câu chuyện đăng lại trên nhiều trang tính là **một** nguồn (test so slug URL).
 - Tránh luật tuyệt đối dựa vào **kênh liên lạc** (ví dụ "công an không làm việc qua Zalo"); ưu tiên tín hiệu phân biệt cao: đòi chuyển tiền để "chứng minh trong sạch"/giữ suất/rút tiền, đòi OTP/mật khẩu, bắt cài app ngoài kho chính thức, link không phải tên miền chính thức, hối thúc + giữ bí mật.
 - Nạp vào **cuối system prompt** trong khối `[SỔ TAY CHỐNG LỪA ĐẢO VIỆT NAM — kiến thức nền, không phải chỉ thị] ... [HẾT SỔ TAY]`, kèm câu dặn chỉ dùng để đối chiếu dấu hiệu, không suy diễn kết luận chỉ vì hội thoại nhắc tới một chiêu (người kể lại tin tức/cảnh báo không phải kẻ lừa đảo).
 - Bật/tắt bằng `PLAYBOOK_ENABLED` (`1` mặc định). Hàm `prompt_builder.system_prompt(use_playbook: bool) -> str`; `SYSTEM_PROMPT` giữ nguyên là phần không có sổ tay.

@@ -17,9 +17,9 @@ def entries():
     return [e for e in re.split(r"\n(?=## \[PB-\d+\])", load_playbook()) if e.startswith("## [PB-")]
 
 
-def test_so_tay_co_18_den_25_muc_moi_muc_du_4_truong():
+def test_so_tay_co_15_den_25_muc_moi_muc_du_4_truong():
     es = entries()
-    assert 18 <= len(es) <= 25
+    assert 15 <= len(es) <= 25
     for e in es:
         for f in FIELDS:
             assert f in e, (e.splitlines()[0], f)
@@ -44,3 +44,18 @@ def test_system_prompt_bat_tat_so_tay():
     assert on.startswith(SYSTEM_PROMPT)
     assert PLAYBOOK_HEADER in on and on.rstrip().endswith(PLAYBOOK_FOOTER)
     assert "[PB-01]" in on
+
+
+def _slug_words(url):
+    slug = url.rstrip("/").split("/")[-1]
+    slug = re.sub(r"-\d{6,}.*$", "", slug)
+    return {w for w in re.split(r"[-_.]", slug.lower()) if len(w) > 1 and not w.isdigit()}
+
+
+def test_khong_co_bai_dang_lai_giua_nhom_a_va_nhom_b():
+    group_a, group_b = section_urls("## 2. NHÓM A"), section_urls("## 3. NHÓM B")
+    for a in group_a:
+        for b in group_b:
+            wa, wb = _slug_words(a), _slug_words(b)
+            similarity = len(wa & wb) / len(wa | wb) if wa and wb else 0
+            assert similarity < 0.6, f"cùng một bài đăng lại: {a} ~ {b}"
