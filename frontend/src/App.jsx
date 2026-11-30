@@ -1,11 +1,16 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
+import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
+import NetworkStatusToasts from './components/NetworkStatusToasts';
 import PlaceholderPage from './components/PlaceholderPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ChatPage from './pages/ChatPage';
+import AdminPage from './pages/AdminPage';
+import TipsPage from './pages/TipsPage';
+import HistoryPage from './pages/HistoryPage';
 
 /*
  * LƯU Ý CHO AI AGENT CỦA TV1 VÀ TV3 (đọc trước khi sửa file này):
@@ -23,12 +28,15 @@ import ChatPage from './pages/ChatPage';
 
 function AppLayout() {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <Navbar />
-      <main className="flex-1">
-        <Outlet />
-      </main>
-    </div>
+    <ToastProvider>
+      <div className="flex min-h-screen flex-col bg-slate-50">
+        <Navbar />
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </div>
+      <NetworkStatusToasts />
+    </ToastProvider>
   );
 }
 
@@ -44,10 +52,10 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<ChatPage />} />
-          <Route path="/history" element={<PlaceholderPage title="Lịch sử kiểm tra" />} />
-          <Route path="/tips" element={<PlaceholderPage title="Mẹo an toàn" />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/tips" element={<TipsPage />} />
           <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<PlaceholderPage title="Quản trị" />} />
+            <Route path="/admin" element={<AdminPage />} />
           </Route>
         </Route>
       </Route>

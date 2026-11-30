@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { ToastProvider } from '../context/ToastContext';
+import { mockApi } from '../test/mockApi';
 import FlaggedBanner from './FlaggedBanner';
 import PrivacyConfirmModal from './PrivacyConfirmModal';
 import ScamResultModal from './ScamResultModal';
 import ReportModal, { REPORT_REASONS } from './ReportModal';
 import ChatSafetyActions from './ChatSafetyActions';
+import ClarificationStepper from './ClarificationStepper';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -24,6 +27,40 @@ describe('FlaggedBanner', () => {
   });
 });
 
+describe('ClarificationStepper', () => {
+  const questions = [
+    { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
+    { questionCode: 'secret_or_urgent', questionText: 'Họ có yêu cầu giữ bí mật không?' },
+    { questionCode: 'contact_first', questionText: 'Đối phương liên hệ trước phải không?' },
+  ];
+
+  it('yêu cầu trả lời đủ các câu hỏi trước khi gửi và trả về đúng mảng answers', async () => {
+    const onSubmit = vi.fn();
+    render(<ClarificationStepper questions={questions} onSubmit={onSubmit} />);
+
+    const submitBtn = screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' });
+    expect(submitBtn).toBeDisabled();
+
+    const yesButtons = screen.getAllByRole('button', { name: 'Có' });
+    const noButtons = screen.getAllByRole('button', { name: 'Không' });
+    const unsureButtons = screen.getAllByRole('button', { name: 'Không chắc' });
+
+    await userEvent.click(yesButtons[0]);
+    await userEvent.click(noButtons[1]);
+    expect(submitBtn).toBeDisabled();
+
+    await userEvent.click(unsureButtons[2]);
+    expect(submitBtn).toBeEnabled();
+
+    await userEvent.click(submitBtn);
+    expect(onSubmit).toHaveBeenCalledWith([
+      { questionCode: 'deposit_for_job', answer: 'yes' },
+      { questionCode: 'secret_or_urgent', answer: 'no' },
+      { questionCode: 'contact_first', answer: 'unsure' },
+    ]);
+  });
+});
+
 describe('ScamResultModal', () => {
   const baseResult = {
     _id: 'sc1',
@@ -37,7 +74,7 @@ describe('ScamResultModal', () => {
     userFeedback: null,
   };
 
-  it('hiển thị đúng mức Thấp, Trung bình, Cao và lưu ý tham khảo AI', () => {
+  it('hiển thị đúng mức Thấp, Trung bình kèm ClarificationStepper, và lưu ý tham khảo AI', () => {
     const { rerender } = render(<ScamResultModal isOpen result={baseResult} onClose={vi.fn()} />);
     expect(screen.getByText('Mức rủi ro: Thấp')).toBeInTheDocument();
     expect(screen.getByText('15/100')).toBeInTheDocument();
@@ -56,12 +93,13 @@ describe('ScamResultModal', () => {
             { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
           ],
         }}
+        onSubmitClarification={vi.fn()}
         onClose={vi.fn()}
       />
     );
     expect(screen.getByText('Mức rủi ro: Trung bình')).toBeInTheDocument();
     expect(screen.getByText(/Hệ thống AI đang bận, đây là đánh giá nhanh từ bộ lọc kỹ thuật/)).toBeInTheDocument();
-    expect(screen.getByText(/Bạn có phải nạp tiền trước không/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' })).toBeInTheDocument();
   });
 
   it('khóa nút "Tôi đã kiểm tra và vẫn muốn tiếp tục" trong 3 giây khi rủi ro Cao', () => {
@@ -131,16 +169,13 @@ describe('ReportModal', () => {
     );
 
     expect(screen.getAllByRole('radio')).toHaveLength(REPORT_REASONS.length);
-    // Chỉ hiển thị 5 tin nhắn gần nhất (m3..m7)
     expect(screen.getAllByRole('checkbox')).toHaveLength(5);
     expect(screen.queryByText('Tin nhắn số 1')).not.toBeInTheDocument();
 
-    // Bấm gửi khi chưa chọn lý do
     await userEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
     expect(screen.getByText('Vui lòng chọn lý do báo cáo.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
 
-    // Chọn lý do, nhập mô tả và chọn 2 tin bằng chứng
     await userEvent.click(screen.getByLabelText(/Gửi link giả mạo/));
     await userEvent.type(screen.getByLabelText(/Mô tả chi tiết/), '  Gửi link lừa đảo  ');
     const checkboxes = screen.getAllByRole('checkbox');
@@ -158,45 +193,115 @@ describe('ReportModal', () => {
   });
 });
 
-describe('ChatSafetyActions', () => {
-  it('khóa nút Kiểm tra lừa đảo khi chưa có tin nhắn và bắt buộc qua PrivacyConfirmModal khi có tin nhắn', async () => {
-    const targetUser = { id: 'u2', username: 'HoTro_MoMo_247', isFlagged: true, isBlockedByMe: false };
-    const { rerender } = render(<ChatSafetyActions targetUser={targetUser} messages={[]} />);
+describe('ChatSafetyActions (tích hợp API thật & ToastContext)', () => {
+  it('bắt buộc qua PrivacyConfirmModal, gọi /scam-check/analyze, trả lời /clarify và gửi /feedback', async () => {
+    const calls = mockApi({
+      'POST /scam-check/analyze': () => ({
+        data: {
+          _id: 'check-1',
+          initialScore: 50,
+          finalScore: 50,
+          riskLevel: 'medium',
+          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+          suspiciousSigns: [{ quote: 'Ứng trước tiền', explanation: 'Nghi vấn CTV' }],
+          advice: ['Không nạp tiền trước.'],
+          clarificationQuestions: [
+            { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
+          ],
+          userFeedback: null,
+        },
+      }),
+      'POST /scam-check/check-1/clarify': () => ({
+        data: {
+          _id: 'check-1',
+          initialScore: 50,
+          finalScore: 80,
+          riskLevel: 'high',
+          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+          suspiciousSigns: [{ quote: 'Ứng trước tiền', explanation: 'Nghi vấn CTV' }],
+          advice: ['Không nạp tiền trước.'],
+          clarificationQuestions: [
+            { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?', answer: 'yes', scoreDelta: 30 },
+          ],
+          scoreChangeReason: 'Điểm thay đổi từ 50 thành 80 dựa trên các câu trả lời xác minh của bạn.',
+          userFeedback: null,
+        },
+      }),
+      'POST /scam-check/check-1/feedback': () => ({
+        data: {
+          _id: 'check-1',
+          initialScore: 50,
+          finalScore: 80,
+          riskLevel: 'high',
+          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+          suspiciousSigns: [],
+          advice: [],
+          scoreChangeReason: 'Điểm thay đổi từ 50 thành 80 dựa trên các câu trả lời xác minh của bạn.',
+          userFeedback: 'accurate',
+        },
+      }),
+    });
 
-    expect(screen.getByRole('button', { name: 'Kiểm tra lừa đảo' })).toBeDisabled();
+    const targetUser = { id: 'u2', username: 'TuyenDung_CTV_Online', isFlagged: false, isBlockedByMe: false };
+    const messages = [{ _id: 'm1', content: 'Ứng trước tiền nhận hoa hồng' }];
 
-    const messages = [{ _id: 'm1', content: 'Truy cập http://m0mo-xacminh.xyz và nhập OTP' }];
-    rerender(<ChatSafetyActions targetUser={targetUser} messages={messages} />);
+    render(<ChatSafetyActions targetUser={targetUser} messages={messages} />, { wrapper: ToastProvider });
 
-    const checkBtn = screen.getByRole('button', { name: 'Kiểm tra lừa đảo' });
-    expect(checkBtn).toBeEnabled();
-    await userEvent.click(checkBtn);
-
-    // Luôn hiện PrivacyConfirmModal trước
-    expect(
-      screen.getByRole('heading', { name: 'Xác nhận kiểm tra lừa đảo bằng AI' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Nội dung 20-30 tin nhắn gần nhất sẽ được gửi tới hệ thống AI/)
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra lừa đảo' }));
+    expect(screen.getByRole('heading', { name: 'Xác nhận kiểm tra lừa đảo bằng AI' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
-    expect(screen.getByRole('heading', { name: 'Kết quả kiểm tra lừa đảo' })).toBeInTheDocument();
-    expect(screen.getByText('Mức rủi ro: Cao')).toBeInTheDocument();
+    expect(await screen.findByText('Mức rủi ro: Trung bình')).toBeInTheDocument();
+    expect(calls[0].body).toEqual({ targetUserId: 'u2' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Có' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' }));
+
+    expect(await screen.findByText('Mức rủi ro: Cao')).toBeInTheDocument();
+    expect(screen.getByText(/Điểm thay đổi từ 50 thành 80/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Đúng' }));
+    await waitFor(() => expect(calls.map((c) => c.key)).toContain('POST /scam-check/check-1/feedback'));
   });
 
-  it('nút Chặn / Bỏ chặn gọi onBlockChange và cập nhật trạng thái', async () => {
+  it('gọi POST/DELETE /blocks trước khi gọi onBlockChange và hiện toast dùng chung', async () => {
+    const calls = mockApi({
+      'POST /blocks': () => ({ data: { blockedId: 'u3', blocked: true } }),
+      'DELETE /blocks/u3': () => ({ data: { blockedId: 'u3', blocked: false } }),
+    });
     const onBlockChange = vi.fn();
     const targetUser = { id: 'u3', username: 'TuyenDung_CTV_Online', isBlockedByMe: false };
-    render(<ChatSafetyActions targetUser={targetUser} messages={[]} onBlockChange={onBlockChange} />);
+
+    render(<ChatSafetyActions targetUser={targetUser} messages={[]} onBlockChange={onBlockChange} />, {
+      wrapper: ToastProvider,
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Chặn' }));
-    expect(onBlockChange).toHaveBeenNthCalledWith(1, true);
-    expect(screen.getByRole('button', { name: 'Bỏ chặn' })).toBeInTheDocument();
+    await waitFor(() => expect(onBlockChange).toHaveBeenNthCalledWith(1, true));
+    expect(calls[0].body).toEqual({ blockedId: 'u3' });
+    expect(screen.getByText('Đã chặn người dùng này.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Bỏ chặn' }));
-    expect(onBlockChange).toHaveBeenNthCalledWith(2, false);
-    expect(screen.getByRole('button', { name: 'Chặn' })).toBeInTheDocument();
+    await waitFor(() => expect(onBlockChange).toHaveBeenNthCalledWith(2, false));
+    expect(screen.getByText('Đã bỏ chặn người dùng này.')).toBeInTheDocument();
+  });
+
+  it('gửi báo cáo trùng (409) hiển thị lỗi trong ReportModal, không đóng modal', async () => {
+    mockApi({
+      'POST /reports': () => ({ status: 409, data: { message: 'Bạn đã báo cáo tài khoản này trước đó.' } }),
+    });
+
+    const targetUser = { id: 'u2', username: 'HoTro_MoMo_247' };
+    render(<ChatSafetyActions targetUser={targetUser} messages={[{ _id: 'm1', content: 'hi' }]} />, {
+      wrapper: ToastProvider,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Báo cáo' }));
+    await userEvent.click(screen.getByLabelText(/Gửi link giả mạo/));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi báo cáo' }));
+
+    expect(await screen.findByText('Bạn đã báo cáo tài khoản này trước đó.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Báo cáo tài khoản' })).toBeInTheDocument();
   });
 
   it('PrivacyConfirmModal cho phép hủy bỏ kiểm tra', async () => {

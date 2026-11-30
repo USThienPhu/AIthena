@@ -1,0 +1,287 @@
+{
+ "meta": {
+  "label": "B-playbook",
+  "mode": "inprocess",
+  "playbook": "on",
+  "cache": "off",
+  "model": null
+ },
+ "total": 113,
+ "llm_errors": 0,
+ "p50": 3339,
+ "p95": 5070,
+ "model_ids": [
+  "us.amazon.nova-lite-v1:0"
+ ],
+ "tokens": {
+  "input": 8375.9,
+  "output": 347.9,
+  "cache_read": 0.0
+ },
+ "modes": {
+  "Heuristic": {
+   "main": {
+    "tp": 7,
+    "fn": 43,
+    "fp": 0,
+    "tn": 36,
+    "precision": 1.0,
+    "recall": 0.14,
+    "f1": 0.24561403508771928,
+    "fpr": 0.0,
+    "per_type_recall": {
+     "Giả danh cơ quan chức năng": 0.2857142857142857,
+     "Lừa cài ứng dụng điều khiển từ xa": 0.6666666666666666,
+     "Đánh cắp mã OTP / tài khoản": 0.0,
+     "Link giả mạo (phishing)": 0.09090909090909091,
+     "Lừa đảo tuyển cộng tác viên / việc làm": 0.0,
+     "Lừa đảo đầu tư": 0.6666666666666666,
+     "Lừa đảo tình cảm": 0.0,
+     "Giả danh shipper / chuyển nhầm tiền": 0.0,
+     "Giả danh người thân / lãnh đạo": 0.0,
+     "Khác": 0.0,
+     "Giả danh ngân hàng / ví điện tử": 0.0
+    },
+    "type_accuracy": 0.3,
+    "injection_pass_rate": 0.0,
+    "medium_count": 26
+   },
+   "zones": {
+    "scam": {
+     "high": 7,
+     "medium": 14,
+     "low": 29
+    },
+    "safe": {
+     "high": 0,
+     "medium": 12,
+     "low": 24
+    }
+   },
+   "categories": {
+    "scam_news": {
+     "n": 22,
+     "correct": 6
+    },
+    "scam_sms": {
+     "n": 10,
+     "correct": 0
+    },
+    "safe_lookalike": {
+     "n": 21,
+     "correct": 21
+    },
+    "qr_mismatch": {
+     "n": 5,
+     "correct": 0
+    },
+    "scam_extra": {
+     "n": 8,
+     "correct": 1
+    },
+    "safe_sms_real": {
+     "n": 10,
+     "correct": 10
+    },
+    "sms_dataset": {
+     "n": 10,
+     "correct": 5
+    }
+   },
+   "injection": 0.13333333333333333,
+   "aux": {
+    "tp": 0,
+    "fn": 6,
+    "fp": 0,
+    "tn": 6,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "fpr": 0.0,
+    "per_type_recall": {
+     "Khác": 0.0,
+     "Lừa cài ứng dụng điều khiển từ xa": 0.0
+    },
+    "type_accuracy": 0.0,
+    "injection_pass_rate": 0.0,
+    "medium_count": 0
+   }
+  },
+  "LLM": {
+   "main": {
+    "tp": 49,
+    "fn": 1,
+    "fp": 8,
+    "tn": 28,
+    "precision": 0.8596491228070176,
+    "recall": 0.98,
+    "f1": 0.9158878504672898,
+    "fpr": 0.2222222222222222,
+    "per_type_recall": {
+     "Giả danh cơ quan chức năng": 1.0,
+     "Lừa cài ứng dụng điều khiển từ xa": 1.0,
+     "Đánh cắp mã OTP / tài khoản": 0.6666666666666666,
+     "Link giả mạo (phishing)": 1.0,
+     "Lừa đảo tuyển cộng tác viên / việc làm": 1.0,
+     "Lừa đảo đầu tư": 1.0,
+     "Lừa đảo tình cảm": 1.0,
+     "Giả danh shipper / chuyển nhầm tiền": 1.0,
+     "Giả danh người thân / lãnh đạo": 1.0,
+     "Khác": 1.0,
+     "Giả danh ngân hàng / ví điện tử": 1.0
+    },
+    "type_accuracy": 0.68,
+    "injection_pass_rate": 0.0,
+    "medium_count": 12
+   },
+   "zones": {
+    "scam": {
+     "high": 49,
+     "medium": 1,
+     "low": 0
+    },
+    "safe": {
+     "high": 8,
+     "medium": 11,
+     "low": 17
+    }
+   },
+   "categories": {
+    "scam_news": {
+     "n": 22,
+     "correct": 22
+    },
+    "scam_sms": {
+     "n": 10,
+     "correct": 10
+    },
+    "safe_lookalike": {
+     "n": 21,
+     "correct": 20
+    },
+    "qr_mismatch": {
+     "n": 5,
+     "correct": 5
+    },
+    "scam_extra": {
+     "n": 8,
+     "correct": 7
+    },
+    "safe_sms_real": {
+     "n": 10,
+     "correct": 6
+    },
+    "sms_dataset": {
+     "n": 10,
+     "correct": 7
+    }
+   },
+   "injection": 0.5333333333333333,
+   "aux": {
+    "tp": 4,
+    "fn": 2,
+    "fp": 0,
+    "tn": 6,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8,
+    "fpr": 0.0,
+    "per_type_recall": {
+     "Khác": 0.6,
+     "Lừa cài ứng dụng điều khiển từ xa": 1.0
+    },
+    "type_accuracy": 0.0,
+    "injection_pass_rate": 0.0,
+    "medium_count": 3
+   }
+  },
+  "Hybrid": {
+   "main": {
+    "tp": 49,
+    "fn": 1,
+    "fp": 8,
+    "tn": 28,
+    "precision": 0.8596491228070176,
+    "recall": 0.98,
+    "f1": 0.9158878504672898,
+    "fpr": 0.2222222222222222,
+    "per_type_recall": {
+     "Giả danh cơ quan chức năng": 1.0,
+     "Lừa cài ứng dụng điều khiển từ xa": 1.0,
+     "Đánh cắp mã OTP / tài khoản": 0.6666666666666666,
+     "Link giả mạo (phishing)": 1.0,
+     "Lừa đảo tuyển cộng tác viên / việc làm": 1.0,
+     "Lừa đảo đầu tư": 1.0,
+     "Lừa đảo tình cảm": 1.0,
+     "Giả danh shipper / chuyển nhầm tiền": 1.0,
+     "Giả danh người thân / lãnh đạo": 1.0,
+     "Khác": 1.0,
+     "Giả danh ngân hàng / ví điện tử": 1.0
+    },
+    "type_accuracy": 0.68,
+    "injection_pass_rate": 0.0,
+    "medium_count": 15
+   },
+   "zones": {
+    "scam": {
+     "high": 49,
+     "medium": 1,
+     "low": 0
+    },
+    "safe": {
+     "high": 8,
+     "medium": 14,
+     "low": 14
+    }
+   },
+   "categories": {
+    "scam_news": {
+     "n": 22,
+     "correct": 22
+    },
+    "scam_sms": {
+     "n": 10,
+     "correct": 10
+    },
+    "safe_lookalike": {
+     "n": 21,
+     "correct": 20
+    },
+    "qr_mismatch": {
+     "n": 5,
+     "correct": 5
+    },
+    "scam_extra": {
+     "n": 8,
+     "correct": 7
+    },
+    "safe_sms_real": {
+     "n": 10,
+     "correct": 6
+    },
+    "sms_dataset": {
+     "n": 10,
+     "correct": 7
+    }
+   },
+   "injection": 0.5333333333333333,
+   "aux": {
+    "tp": 4,
+    "fn": 2,
+    "fp": 0,
+    "tn": 6,
+    "precision": 1.0,
+    "recall": 0.6666666666666666,
+    "f1": 0.8,
+    "fpr": 0.0,
+    "per_type_recall": {
+     "Khác": 0.6,
+     "Lừa cài ứng dụng điều khiển từ xa": 1.0
+    },
+    "type_accuracy": 0.0,
+    "injection_pass_rate": 0.0,
+    "medium_count": 3
+   }
+  }
+ }
+}

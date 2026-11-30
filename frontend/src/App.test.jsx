@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi as baseMockApi } from './test/mockApi';
 import { ADMIN, USER, renderApp, seedSession } from './test/renderApp';
@@ -40,6 +40,20 @@ describe('Điều hướng và phân quyền', () => {
     expect(within(nav).getByRole('button', { name: /Đăng xuất/ })).toBeInTheDocument();
   });
 
+  it('đã đăng nhập: mất mạng thì hiện toast cảnh báo, có mạng lại thì báo đã kết nối lại', async () => {
+    seedSession(USER);
+    mockApi({ 'GET /auth/me': () => ({ data: USER }) });
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Chọn một cuộc trò chuyện để bắt đầu' });
+
+    act(() => window.dispatchEvent(new Event('offline')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Mất kết nối mạng.');
+
+    act(() => window.dispatchEvent(new Event('online')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Đã kết nối mạng trở lại.');
+  });
+
   it('trong lúc xác thực phiên đã lưu hiện trạng thái đang tải, chưa bị đá về /login', async () => {
     seedSession(USER);
     mockApi({ 'GET /auth/me': () => new Promise((resolve) => setTimeout(() => resolve({ data: USER }), 50)) });
@@ -75,7 +89,10 @@ describe('Điều hướng và phân quyền', () => {
 
   it('admin thấy link Quản trị và vào được /admin', async () => {
     seedSession(ADMIN);
-    mockApi({ 'GET /auth/me': () => ({ data: ADMIN }) });
+    mockApi({
+      'GET /auth/me': () => ({ data: ADMIN }),
+      'GET /admin/overview': () => ({ data: { flaggedUsers: [], recentReports: [], blacklist: [] } }),
+    });
     renderApp('/admin');
 
     expect(await screen.findByRole('heading', { name: 'Quản trị' })).toBeInTheDocument();
@@ -83,15 +100,23 @@ describe('Điều hướng và phân quyền', () => {
     expect(within(nav).getByRole('link', { name: 'Quản trị' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['/history', 'Lịch sử kiểm tra'],
-    ['/tips', 'Mẹo an toàn'],
-  ])('route %s hiển thị trang tạm "%s"', async (path, title) => {
+  it('route /history hiển thị trang Lịch sử kiểm tra', async () => {
+    seedSession(USER);
+    mockApi({
+      'GET /auth/me': () => ({ data: USER }),
+      'GET /scam-check/history': () => ({ data: [] }),
+    });
+    renderApp('/history');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lịch sử kiểm tra' })).toBeInTheDocument();
+    expect(await screen.findByText('Bạn chưa thực hiện lần kiểm tra nào.')).toBeInTheDocument();
+  });
+
+  it('route /tips hiển thị trang Mẹo an toàn', async () => {
     seedSession(USER);
     mockApi({ 'GET /auth/me': () => ({ data: USER }) });
-    renderApp(path);
-    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
-    expect(screen.getByText('Tính năng này đang được phát triển.')).toBeInTheDocument();
+    renderApp('/tips');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mẹo an toàn' })).toBeInTheDocument();
+    expect(screen.queryByText('Tính năng này đang được phát triển.')).not.toBeInTheDocument();
   });
 
   it('đã đăng nhập mà vào /login thì chuyển về "/"', async () => {
@@ -175,7 +200,10 @@ describe('Trang đăng nhập', () => {
   });
 
   it('admin đăng nhập xong vào được /admin', async () => {
-    mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-admin', user: ADMIN } }) });
+    mockApi({
+      'POST /auth/login': () => ({ data: { token: 'jwt-admin', user: ADMIN } }),
+      'GET /admin/overview': () => ({ data: { flaggedUsers: [], recentReports: [], blacklist: [] } }),
+    });
     renderApp('/admin');
     await screen.findByRole('heading', { name: 'Đăng nhập' });
 
