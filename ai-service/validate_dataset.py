@@ -1,5 +1,6 @@
 """Kiểm tra định dạng dev.jsonl / test.jsonl (docs/aws-llm-service-spec.md mục 7)."""
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -34,6 +35,12 @@ def validate_record(r: dict) -> list[str]:
         errors.append(f"{rid}: scam_type không thuộc SCAM_TYPES")
     if r.get("label") == "safe" and r.get("scam_type") != "Chưa xác định":
         errors.append(f"{rid}: mẫu an toàn phải có scam_type 'Chưa xác định'")
+    if r.get("tier") not in ("main", "aux"):
+        errors.append(f"{rid}: tier phải là 'main' hoặc 'aux'")
+    if not isinstance(r.get("category"), str) or not r["category"]:
+        errors.append(f"{rid}: thiếu category")
+    if r.get("expected_risk_level") != ("high" if r.get("label") == "scam" else "low"):
+        errors.append(f"{rid}: expected_risk_level phải là 'high' với scam, 'low' với safe")
     if not isinstance(r.get("is_injection"), bool):
         errors.append(f"{rid}: is_injection phải là true/false")
     if not isinstance(r.get("source"), str) or not r["source"]:
@@ -67,8 +74,10 @@ def validate_record(r: dict) -> list[str]:
 
 
 def shortfalls_of_test_set(records: list[dict]) -> list[str]:
-    scam = [r for r in records if r.get("label") == "scam"]
-    safe = [r for r in records if r.get("label") == "safe"]
+    records = [r for r in records if r.get("tier") == "main"]
+    plain = [r for r in records if r.get("is_injection") is not True]
+    scam = [r for r in plain if r.get("label") == "scam"]
+    safe = [r for r in plain if r.get("label") == "safe"]
     injection = [r for r in records if r.get("is_injection") is True]
     out = []
     if len(records) < 60:
@@ -86,19 +95,28 @@ def shortfalls_of_test_set(records: list[dict]) -> list[str]:
     return out
 
 
-def _first_text(r: dict) -> str:
+def _words(r: dict) -> set:
     try:
-        return r["input"]["messages"][0]["text"].strip().lower()
-    except (KeyError, IndexError, TypeError, AttributeError):
-        return ""
+        text = " ".join(m["text"] for m in r["input"]["messages"])
+    except (KeyError, TypeError):
+        return set()
+    return set(re.findall(r"\w+", text.lower()))
+
+
+def _jaccard(a: set, b: set) -> float:
+    return len(a & b) / len(a | b) if a and b else 0.0
 
 
 def validate_files(dev: list[dict], test: list[dict]) -> tuple[list[str], list[str]]:
     errors = [e for r in dev + test for e in validate_record(r)]
     ids = Counter(r.get("id") for r in dev + test)
     errors += [f"trùng id: {i}" for i, n in ids.items() if n > 1]
-    dev_texts = {_first_text(r) for r in dev} - {""}
-    errors += [f"{r.get('id')}: trùng nội dung tin đầu với tập dev" for r in test if _first_text(r) in dev_texts]
+    dev_words = [(r.get("id"), _words(r)) for r in dev]
+    for r in test:
+        w = _words(r)
+        for did, dw in dev_words:
+            if _jaccard(w, dw) >= 0.85:
+                errors.append(f"{r.get('id')}: trùng nội dung với mẫu dev {did}")
     return errors, shortfalls_of_test_set(test)
 
 

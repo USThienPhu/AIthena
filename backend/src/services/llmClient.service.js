@@ -97,7 +97,14 @@ async function analyzeConversation(input, options = {}) {
   const latencyMs = Date.now() - started;
   const llmScore = llm ? llm.risk_score : null;
 
-  let riskScore = Math.max(llmScore ?? 0, heuristic.score);
+  // Khi LLM trả lời được, heuristic chỉ đẩy tới vùng hỏi làm rõ (spec mục 3.2).
+  // Có dấu hiệu thao túng AI thì không giới hạn heuristic: LLM có thể đã bị thao túng.
+  const cap = heuristic.injectionAttempt ? 100 : 69;
+  let riskScore = llm ? Math.max(llmScore, Math.min(heuristic.score, cap)) : heuristic.score;
+  const strongLink = (input.links || []).some(
+    (l) => l.sender !== 'user' && ((l.flags || []).includes('apk_download') || l.safe_browsing_flagged)
+  );
+  if (strongLink) riskScore = Math.max(riskScore, 70);
   const hitConfirmedBlacklist = [...(input.links || []), ...(input.qrTransfers || [])].some(
     // Chỉ tín hiệu của đối phương; thiếu sender coi là đối phương để giữ an toàn.
     (s) => s.inBlacklist === true && s.sender !== 'user'

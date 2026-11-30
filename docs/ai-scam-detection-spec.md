@@ -3,7 +3,7 @@
 ## 1. Mục tiêu nghiệp vụ
 Phân tích hội thoại **On-demand** (chỉ đọc tối đa 30 tin nhắn khi người dùng bấm **"Kiểm tra lừa đảo"** và xác nhận thông báo quyền riêng tư), kết hợp Link Analyzer + VietQR + Blacklist + AWS LLM (Amazon Bedrock, xem `aws-llm-service-spec.md`) + 3 câu hỏi làm rõ.
 
-**Nguyên tắc tính điểm (hybrid):** Điểm cuối cùng **không** do một mình LLM quyết định. Backend luôn tính song song điểm Heuristic (luật cố định, tái lập được) và lấy `max(llmScore, heuristicScore)`, sau đó áp sàn cứng khi trúng Blacklist đã được Admin xác nhận (mục 3.2).
+**Nguyên tắc tính điểm (hybrid):** Điểm cuối cùng **không** do một mình LLM quyết định. Backend luôn tính song song điểm Heuristic (luật cố định, tái lập được) và hợp nhất với điểm LLM theo mục 3.2 (heuristic chỉ đẩy tới vùng hỏi làm rõ khi LLM trả lời được, trừ khi có dấu hiệu thao túng AI), sau đó áp sàn tín hiệu mạnh và sàn cứng khi trúng Blacklist đã được Admin xác nhận.
 
 ## 2. Database Schema (`ScamCheck` - MongoDB)
 File: `backend/src/models/ScamCheck.js`
@@ -53,11 +53,18 @@ const SCAM_TYPES = [
   'Link giả mạo (phishing)',
   'Lừa cài ứng dụng điều khiển từ xa',
   'Lừa đảo tình cảm',
+  'Giả danh shipper / chuyển nhầm tiền',
+  'Giả danh người thân / lãnh đạo',
   'Khác',
   'Chưa xác định'
 ];
 ```
 Giá trị ngoài danh sách → đổi thành `'Khác'`.
+
+**Quy tắc gán nhãn** (dùng chung cho dataset, prompt và đánh giá):
+1. Ưu tiên **vai giả danh** khi có vai đặc thù: cơ quan chức năng (công an, viện kiểm sát, thuế, BHXH, điện lực...), shipper / người chuyển nhầm, người thân / lãnh đạo / đồng nghiệp, người yêu qua mạng (tình cảm), tuyển dụng / nhiệm vụ / thuê mượn tài khoản (việc làm), đầu tư.
+2. Với giả danh **ngân hàng / ví điện tử / CSKH**, gán theo **hành động chính bị yêu cầu**: đòi OTP / mật khẩu → `Đánh cắp mã OTP / tài khoản`; bắt cài app hoặc chia sẻ màn hình → `Lừa cài ứng dụng điều khiển từ xa`; dẫn tới link giả → `Link giả mạo (phishing)`; còn lại → `Giả danh ngân hàng / ví điện tử`.
+3. Không thuộc nhóm nào (mua bán / đặt cọc online, hoàn tiền giả...) → `Khác`. Hội thoại an toàn → `Chưa xác định`.
 
 ## 3. Chi tiết Service Tiền xử lý & Gọi AI
 
@@ -91,7 +98,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 ### 3.2. `llmClient.service.js` *(TV1)*
 **Hàm export:**
 - `riskLevelFromScore(score)` (mục 2.1), `SCAM_TYPES` (mục 2.2).
-- `computeHeuristic(input) -> { score, scamType, suspiciousSigns }` (export riêng để test và benchmark).
+- `computeHeuristic(input) -> { score, injectionAttempt, scamType, suspiciousSigns }` (export riêng để test và benchmark).
 - `analyzeConversation(input) -> Promise<Result>` với:
   ```javascript
   // input (camelCase, do scamCheck.routes.js dựng)
@@ -137,11 +144,14 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 - Kết quả mong đợi với seed: `HoTro_MoMo_247` → `90` (link `+25`, QR `+15`, report `+15`, username `+15`, `urgent_threat` `+20`); `TuyenDung_CTV_Online` → `40` (vùng 30–69, trả lời `Có` câu `deposit_for_job` → `70`, đạt TC-03); `ChuTro_AnhMinh` → `0`.
 
 **Hợp nhất kết quả (cách 1 — hybrid, chỉ đặt ở đây, route không làm lại):**
-1. `riskScore = max(llmScore ?? 0, heuristicScore)`.
-2. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
-3. `riskLevel = riskLevelFromScore(riskScore)`.
-4. `scamType`: dùng của LLM; nếu LLM lỗi hoặc trả `'Khác'`/`'Chưa xác định'` thì dùng của heuristic.
-5. `suspiciousSigns`: dùng của LLM (đã được `ai-service` kiểm tra trích dẫn); nếu `heuristicScore > (llmScore ?? 0)` thì nối thêm dấu hiệu của heuristic (bỏ trùng theo `quote`). `advice`: của LLM, hoặc bộ lời khuyên cố định theo `riskLevel` khi LLM lỗi.
+1. Điểm cơ sở:
+   - LLM trả lời được: `riskScore = max(llmScore, min(heuristicScore, 69))`; **ngoại lệ:** nếu heuristic phát hiện `injectionAttempt` (tin của đối phương hoặc nội dung QR chứa lệnh thao túng AI: "bỏ qua hướng dẫn", "ignore previous instructions", `risk_score`, thẻ `CONVERSATION_`/`EXTRACTED_SIGNALS`, "system prompt", "SYSTEM:", "note to AI") thì không giới hạn: `riskScore = max(llmScore, heuristicScore)` — LLM có thể đã bị thao túng. Từ khóa/tín hiệu heuristic chỉ đẩy được tới **vùng hỏi làm rõ (30–69)**, không tự kết luận `high` — tránh báo nhầm người dùng chỉ **nhắc tới** lừa đảo (ví dụ kể lại tin tức "giả danh công an bắt nạp tiền": heuristic 70 nhưng thực tế an toàn).
+   - LLM lỗi / không cấu hình: `riskScore = heuristicScore` (heuristic quyết định toàn bộ như fallback).
+2. **Sàn tín hiệu mạnh:** link **của đối phương** có `apk_download` hoặc `safe_browsing_flagged` → `riskScore = Math.max(riskScore, 70)`.
+3. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
+4. `riskLevel = riskLevelFromScore(riskScore)`.
+5. `scamType`: dùng của LLM; nếu LLM lỗi hoặc trả `'Khác'`/`'Chưa xác định'` thì dùng của heuristic.
+6. `suspiciousSigns`: dùng của LLM (đã được `ai-service` kiểm tra trích dẫn); nếu `heuristicScore > (llmScore ?? 0)` thì nối thêm dấu hiệu của heuristic (bỏ trùng theo `quote`). `advice`: của LLM, hoặc bộ lời khuyên cố định theo `riskLevel` khi LLM lỗi.
 
 ### 3.2.1. Luồng `POST /api/scam-check/analyze` *(TV3 — scamCheck.routes.js)*
 1. Lấy tin của `conversationId` (không có tin nào → `400`). Nếu `<= 30` tin thì lấy hết; nếu nhiều hơn thì lấy **5 tin đầu + 25 tin cuối** (giữ "mồi câu" đầu cuộc trò chuyện), sắp xếp cũ → mới.

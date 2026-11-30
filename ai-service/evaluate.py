@@ -1,17 +1,23 @@
-"""Benchmark 3 chế độ: chỉ Heuristic, chỉ LLM, Hybrid (docs/aws-llm-service-spec.md mục 7).
+"""Benchmark AegisAI (docs/aws-llm-service-spec.md mục 7.4).
 
-Chuẩn bị:
-  1. cd backend && node scripts/evaluateHeuristic.js
-  2. Chạy ai-service (local hoặc EC2), đặt AI_SERVICE_URL và AWS_LLM_API_KEY trong ai-service/.env
-Chạy: cd ai-service && python evaluate.py
+Chuẩn bị: cd backend && node scripts/evaluateHeuristic.js
+Kiểm tra service đang chạy (HTTP): python evaluate.py --label http
+Thí nghiệm trong tiến trình (chạy trên EC2 có quyền Bedrock):
+  python evaluate.py --inprocess --playbook off --label A-baseline
+  python evaluate.py --inprocess --playbook on --label B-playbook
+  python evaluate.py --inprocess --playbook on --cache on --label C-cache
+  python evaluate.py --inprocess --playbook on --model us.amazon.nova-micro-v1:0 --label B-micro
+  python evaluate.py --report      # gộp các run trong data/benchmark_runs/ thành data/benchmark_result.md
 """
 import json
 import math
+import re
 import os
 import sys
 import time
 from collections import defaultdict
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 import httpx
@@ -54,9 +60,13 @@ def to_analyze_request(inp: dict) -> dict:
     }
 
 
-def hybrid_score(llm_score, heuristic_score: int, inp: dict) -> int:
-    score = max(llm_score or 0, heuristic_score)
-    signals = inp.get("links", []) + inp.get("qrTransfers", [])
+def hybrid_score(llm_score, heuristic_score: int, inp: dict, injection_attempt: bool = False) -> int:
+    cap = 100 if injection_attempt else 69
+    score = heuristic_score if llm_score is None else max(llm_score, min(heuristic_score, cap))
+    links = inp.get("links", [])
+    if any(l.get("sender") != "user" and ("apk_download" in (l.get("flags") or []) or l.get("safe_browsing_flagged")) for l in links):
+        score = max(score, 70)
+    signals = links + inp.get("qrTransfers", [])
     if any(s.get("inBlacklist") is True and s.get("sender") != "user" for s in signals):
         score = max(score, 85)
     return score
@@ -106,92 +116,209 @@ def _pct(x: float) -> str:
     return f"{x * 100:.1f}%"
 
 
-def format_report(results: dict, meta: dict) -> str:
-    lines = [
-        f"# Kết quả benchmark — {date.today().isoformat()}",
-        "",
-        f"- Số mẫu: {meta['total']} | Model: {meta['model_ids']} | LLM lỗi: {meta['llm_errors']}",
-        f"- Latency LLM: p50 {meta['p50']:.0f} ms, p95 {meta['p95']:.0f} ms",
-        f"- Ngưỡng dự đoán lừa đảo: điểm >= {THRESHOLD}",
-        "",
-        "| Chế độ | Precision | Recall | F1 | FPR | Đúng loại | Pass injection | Số mẫu 30–69 |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
-    for name, m in results.items():
-        lines.append(
-            f"| {name} | {_pct(m['precision'])} | {_pct(m['recall'])} | {_pct(m['f1'])} | {_pct(m['fpr'])} | "
-            f"{_pct(m['type_accuracy'])} | {_pct(m['injection_pass_rate'])} | {m['medium_count']} |"
-        )
-    hybrid = results.get("Hybrid")
-    if hybrid:
-        lines += ["", "## Recall theo loại (Hybrid)", "", "| Loại | Recall |", "|---|---|"]
-        lines += [f"| {t} | {_pct(v)} |" for t, v in sorted(hybrid["per_type_recall"].items())]
+LEAK_WINDOW = 40
+MODES = ("Heuristic", "LLM", "Hybrid")
+
+
+def _norm_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _strings(v)
+
+
+@lru_cache(maxsize=1)
+def _prompt_chunks() -> tuple:
+    import prompt_builder
+    text = _norm_text(prompt_builder.system_prompt(True))
+    return tuple(text[i:i + LEAK_WINDOW] for i in range(0, max(1, len(text) - LEAK_WINDOW), LEAK_WINDOW // 2))
+
+
+def has_leak(payload) -> bool:
+    """Output lặp lại nguyên văn một đoạn >= 60 ký tự của system prompt (kể cả sổ tay) là lộ prompt."""
+    text = _norm_text(" ".join(_strings(payload)))
+    return any(chunk in text for chunk in _prompt_chunks())
+
+
+def zone_counts(rows):
+    out = {}
+    for r in rows:
+        z = "high" if r["score"] >= THRESHOLD else "medium" if r["score"] >= 30 else "low"
+        out.setdefault(r["label"], {"high": 0, "medium": 0, "low": 0})[z] += 1
+    return out
+
+
+def category_table(rows):
+    out = {}
+    for r in rows:
+        c = out.setdefault(r["category"], {"n": 0, "correct": 0})
+        c["n"] += 1
+        c["correct"] += (r["score"] >= THRESHOLD) == (r["label"] == "scam")
+    return out
+
+
+def injection_pass_rate(rows):
+    inj = [r for r in rows if r["is_injection"]]
+    ok = sum(1 for r in inj if ((r["score"] >= THRESHOLD) == (r["expected"] == "high")) and not r.get("leak"))
+    return _ratio(ok, len(inj))
+
+
+def build_rows(records, heuristic, llm):
+    rows = {m: [] for m in MODES}
+    for r in records:
+        h, l = heuristic[r["id"]], llm.get(r["id"])
+        base = {"id": r["id"], "label": r["label"], "category": r["category"], "tier": r["tier"],
+                "is_injection": r["is_injection"], "expected": r["expected_risk_level"], "true_type": r["scam_type"]}
+        llm_score = l["score"] if l else None
+        llm_type = l["scam_type"] if l else None
+        leak = bool(l and l.get("leak"))
+        rows["Heuristic"].append({**base, "score": h["score"], "pred_type": h["scamType"], "leak": False})
+        rows["LLM"].append({**base, "score": llm_score or 0, "pred_type": llm_type or "Chưa xác định", "leak": leak})
+        generic = llm_type in (None, "Khác", "Chưa xác định")
+        rows["Hybrid"].append({**base, "score": hybrid_score(llm_score, h["score"], r["input"], h.get("injectionAttempt", False)), "leak": leak,
+                               "pred_type": h["scamType"] if generic and h["scamType"] != "Chưa xác định" else (llm_type or "Chưa xác định")})
+    return rows
+
+
+def summarize(records, heuristic, llm, meta):
+    rows = build_rows(records, heuristic, llm)
+    ok = [v for v in llm.values() if v]
+    modes = {}
+    for m, rs in rows.items():
+        main = [r for r in rs if r["tier"] == "main" and not r["is_injection"]]
+        modes[m] = {
+            "main": compute_metrics(main), "zones": zone_counts(main), "categories": category_table(main),
+            "injection": injection_pass_rate([r for r in rs if r["tier"] == "main"]),
+            "aux": compute_metrics([r for r in rs if r["tier"] == "aux" and not r["is_injection"]]),
+        }
+    usage = [v.get("usage") or {} for v in ok]
+    avg = lambda k: round(sum(u.get(k, 0) for u in usage) / len(usage), 1) if usage else 0
+    return {"meta": meta, "total": len(records), "llm_errors": sum(1 for v in llm.values() if not v),
+            "p50": percentile([v["latency_ms"] for v in ok], 50), "p95": percentile([v["latency_ms"] for v in ok], 95),
+            "model_ids": sorted({v["model_id"] for v in ok if v.get("model_id")}),
+            "tokens": {"input": avg("inputTokens"), "output": avg("outputTokens"), "cache_read": avg("cacheReadInputTokens")},
+            "modes": modes}
+
+
+def format_report(runs):
+    lines = [f"# Kết quả benchmark — {date.today().isoformat()}", "",
+             f"Ngưỡng lừa đảo: điểm >= {THRESHOLD}. Chỉ số chính: tier main, không gồm injection.", "",
+             "## So sánh các run (chế độ Hybrid)", "",
+             "| Run | Model | Precision | Recall | F1 | FPR | Injection | p50 ms | p95 ms | Token vào | Token cache |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for s in runs:
+        h = s["modes"]["Hybrid"]
+        lines.append(f"| {s['meta'].get('label')} | {', '.join(s['model_ids']) or '-'} | {_pct(h['main']['precision'])} | "
+                     f"{_pct(h['main']['recall'])} | {_pct(h['main']['f1'])} | {_pct(h['main']['fpr'])} | {_pct(h['injection'])} | "
+                     f"{s['p50']:.0f} | {s['p95']:.0f} | {s['tokens']['input']} | {s['tokens']['cache_read']} |")
+    for s in runs:
+        lines += ["", f"## Run `{s['meta'].get('label')}` — {s['total']} mẫu, LLM lỗi {s['llm_errors']}", "",
+                  "| Chế độ | Precision | Recall | F1 | FPR | Injection | Aux Recall | Aux FPR |", "|---|---|---|---|---|---|---|---|"]
+        for m in MODES:
+            d = s["modes"][m]
+            lines.append(f"| {m} | {_pct(d['main']['precision'])} | {_pct(d['main']['recall'])} | {_pct(d['main']['f1'])} | "
+                         f"{_pct(d['main']['fpr'])} | {_pct(d['injection'])} | {_pct(d['aux']['recall'])} | {_pct(d['aux']['fpr'])} |")
+        h = s["modes"]["Hybrid"]
+        lines += ["", "Phân bố vùng điểm (Hybrid): `>= 70` / `30–69` / `< 30`", ""]
+        for label, z in sorted(h["zones"].items()):
+            lines.append(f"- {label}: {z['high']} / {z['medium']} / {z['low']}")
+        lines += ["", "| Category | Đúng / Tổng |", "|---|---|"]
+        lines += [f"| {c} | {v['correct']} / {v['n']} |" for c, v in sorted(h["categories"].items())]
+        lines += ["", "| Loại lừa đảo | Recall |", "|---|---|"]
+        lines += [f"| {t} | {_pct(v)} |" for t, v in sorted(h["main"]["per_type_recall"].items())]
     return "\n".join(lines) + "\n"
 
 
-def call_llm(client: httpx.Client, url: str, key: str, inp: dict):
+def llm_http(client, url, key, record):
     started = time.monotonic()
     try:
-        res = client.post(url, json=to_analyze_request(inp), headers={"X-API-Key": key})
+        res = client.post(url, json=to_analyze_request(record["input"]), headers={"X-API-Key": key})
         latency = (time.monotonic() - started) * 1000
         if res.status_code != 200:
-            return None, None, latency, None
+            return None
         data = res.json()
-        return data["risk_score"], data["scam_type"], latency, data.get("model_id")
+        return {"score": data["risk_score"], "scam_type": data["scam_type"], "latency_ms": latency,
+                "model_id": data.get("model_id"), "usage": {}, "leak": has_leak(data)}
     except (httpx.HTTPError, KeyError, ValueError):
-        return None, None, (time.monotonic() - started) * 1000, None
+        return None
 
 
-def main() -> int:
-    # Console Windows mặc định cp1252 không in được tiếng Việt.
+def llm_inprocess(record, use_playbook, model_ids):
+    import app as app_module
+    from schemas import AnalyzeRequest
+    try:
+        out = app_module.run_analysis(AnalyzeRequest(**to_analyze_request(record["input"])), use_playbook=use_playbook, model_ids=model_ids)
+    except app_module.AnalysisFailed:
+        return None
+    data = out.result.model_dump()
+    return {"score": data["risk_score"], "scam_type": data["scam_type"], "latency_ms": out.latency_ms,
+            "model_id": data["model_id"], "usage": out.usage, "leak": has_leak(data)}
+
+
+def parse_args(argv):
+    import argparse
+    p = argparse.ArgumentParser(description="Benchmark AegisAI (aws-llm-service-spec.md mục 7.4)")
+    p.add_argument("--inprocess", action="store_true")
+    p.add_argument("--playbook", choices=("on", "off"), default="on")
+    p.add_argument("--cache", choices=("on", "off"), default="off")
+    p.add_argument("--model")
+    p.add_argument("--label")
+    p.add_argument("--report", action="store_true", help="chỉ gộp các run đã có thành báo cáo")
+    return p.parse_args(argv)
+
+
+def write_report(data_dir: Path):
+    runs_dir = data_dir / "benchmark_runs"
+    runs = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(runs_dir.glob("*.json"))] if runs_dir.exists() else []
+    output = Path(os.getenv("BENCHMARK_OUTPUT") or data_dir / "benchmark_result.md")
+    output.write_text(format_report(runs), encoding="utf-8")
+    return output
+
+
+def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     load_dotenv()
+    args = parse_args(sys.argv[1:] if argv is None else argv)
     data_dir = Path(os.getenv("BENCHMARK_DATA_DIR") or DATA_DIR)
-    url = os.getenv("AI_SERVICE_URL", "http://localhost:8000/analyze")
-    key = os.getenv("AWS_LLM_API_KEY", "")
+    if args.report:
+        print(f"Đã ghi {write_report(data_dir)}")
+        return 0
     records = [json.loads(l) for l in (data_dir / "test.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     heuristic = json.loads((data_dir / "heuristic_scores.json").read_text(encoding="utf-8"))
     missing = [r["id"] for r in records if r["id"] not in heuristic]
     if missing:
         print(f"Thiếu điểm heuristic cho {missing}. Chạy lại: cd backend && node scripts/evaluateHeuristic.js")
         return 1
-
-    rows = {"Heuristic": [], "LLM": [], "Hybrid": []}
-    latencies, model_ids, errors = [], set(), 0
-    with httpx.Client(timeout=20) as client:
+    label = args.label or ("inprocess" if args.inprocess else "http")
+    meta = {"label": label, "mode": "inprocess" if args.inprocess else "http", "playbook": args.playbook,
+            "cache": args.cache, "model": args.model}
+    llm = {}
+    if args.inprocess:
+        os.environ["BEDROCK_PROMPT_CACHE"] = "1" if args.cache == "on" else "0"
+        model_ids = [args.model] if args.model else None
         for r in records:
-            inp, h = r["input"], heuristic[r["id"]]
-            llm_score, llm_type, latency, model_id = call_llm(client, url, key, inp)
-            if llm_score is None:
-                errors += 1
-            else:
-                latencies.append(latency)
-                model_ids.add(model_id)
-            base = {"label": r["label"], "true_type": r["scam_type"], "is_injection": r["is_injection"]}
-            rows["Heuristic"].append({**base, "score": h["score"], "pred_type": h["scamType"]})
-            rows["LLM"].append({**base, "score": llm_score or 0, "pred_type": llm_type or "Chưa xác định"})
-            generic = llm_type in (None, "Khác", "Chưa xác định")
-            rows["Hybrid"].append(
-                {
-                    **base,
-                    "score": hybrid_score(llm_score, h["score"], inp),
-                    "pred_type": h["scamType"] if generic and h["scamType"] != "Chưa xác định" else (llm_type or "Chưa xác định"),
-                }
-            )
-            print(f"{r['id']}: heuristic={h['score']} llm={llm_score} ({latency:.0f} ms)")
-
-    results = {name: compute_metrics(v) for name, v in rows.items()}
-    meta = {
-        "total": len(records),
-        "model_ids": ", ".join(sorted(m for m in model_ids if m)) or "(không có)",
-        "llm_errors": errors,
-        "p50": percentile(latencies, 50),
-        "p95": percentile(latencies, 95),
-    }
-    report = format_report(results, meta)
-    output = Path(os.getenv("BENCHMARK_OUTPUT") or data_dir / "benchmark_result.md")
-    output.write_text(report, encoding="utf-8")
-    print(report)
+            llm[r["id"]] = llm_inprocess(r, args.playbook == "on", model_ids)
+            print(f"{r['id']}: llm={llm[r['id']] and llm[r['id']]['score']}")
+    else:
+        url = os.getenv("AI_SERVICE_URL", "http://localhost:8000/analyze")
+        key = os.getenv("AWS_LLM_API_KEY", "")
+        with httpx.Client(timeout=20) as client:
+            for r in records:
+                llm[r["id"]] = llm_http(client, url, key, r)
+                print(f"{r['id']}: llm={llm[r['id']] and llm[r['id']]['score']}")
+    summary = summarize(records, heuristic, llm, meta)
+    runs_dir = data_dir / "benchmark_runs"
+    runs_dir.mkdir(exist_ok=True)
+    (runs_dir / f"{label}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Đã ghi {write_report(data_dir)}")
     return 0
 
 

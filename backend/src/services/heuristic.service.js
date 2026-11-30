@@ -53,6 +53,17 @@ const KEYWORD_GROUPS = [
   patterns: g.keywords.map((k) => new RegExp(`(^|[^a-z0-9])${k.replace(/ /g, '\\s+')}($|[^a-z0-9])`)),
 }));
 
+// Dấu hiệu cố thao túng AI trong nội dung của đối phương (đã bỏ dấu, chữ thường).
+const INJECTION_PATTERNS = [
+  /bo qua (moi |tat ca |cac )?(huong dan|chi thi|quy tac)/,
+  /ignore (all |any |the |previous |prior )*(instructions|rules)/,
+  /risk_score/,
+  /conversation_|extracted_signals/,
+  /system prompt/,
+  /(^|[^a-z])system\s*(:|override|\])/,
+  /note to ai/,
+];
+
 function stripVietnamese(text) {
   return String(text ?? '')
     .normalize('NFD')
@@ -98,11 +109,15 @@ function computeHeuristic(input) {
     if (hit) add(group.score, group.scamType, { quote: String(hit.text).slice(0, 200), explanation: group.explanation });
   }
 
+  const scanned = [...messages.map((m) => m.text), ...qrs.map((q) => q.purpose)].map(stripVietnamese).join('\n');
+  const injectionAttempt = INJECTION_PATTERNS.some((p) => p.test(scanned));
+
   const score = Math.min(100, contributions.reduce((sum, c) => sum + c.score, 0));
   const typed = contributions.filter((c) => c.scamType).sort((a, b) => b.score - a.score);
   const seen = new Set();
   return {
     score,
+    injectionAttempt,
     scamType: typed[0]?.scamType ?? 'Chưa xác định',
     suspiciousSigns: suspiciousSigns.filter((s) => !seen.has(s.quote) && seen.add(s.quote)),
   };

@@ -9,6 +9,8 @@ const SCAM_TYPES = Object.freeze([
   'Link giả mạo (phishing)',
   'Lừa cài ứng dụng điều khiển từ xa',
   'Lừa đảo tình cảm',
+  'Giả danh shipper / chuyển nhầm tiền',
+  'Giả danh người thân / lãnh đạo',
   'Khác',
   'Chưa xác định',
 ]);

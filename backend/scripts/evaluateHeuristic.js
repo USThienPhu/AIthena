@@ -18,7 +18,7 @@ function scoreRecords(records) {
   const out = {};
   for (const r of records) {
     const h = computeHeuristic(r.input);
-    out[r.id] = { score: h.score, scamType: h.scamType };
+    out[r.id] = { score: h.score, scamType: h.scamType, injectionAttempt: h.injectionAttempt };
   }
   return out;
 }

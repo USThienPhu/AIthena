@@ -87,3 +87,14 @@ def test_system_prompt_co_quy_tac_an_toan_va_du_scam_types():
     assert "không đáng tin cậy" in SYSTEM_PROMPT
     for t in SCAM_TYPES:
         assert t in SYSTEM_PROMPT
+
+
+def test_scam_types_giong_backend():
+    import json, subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    js = subprocess.run(
+        ["node", "-p", "JSON.stringify(require('./backend/src/config/scamTypes'))"],
+        cwd=root, capture_output=True, text=True, encoding="utf-8", check=True,
+    ).stdout
+    assert json.loads(js) == SCAM_TYPES

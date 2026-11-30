@@ -9,7 +9,7 @@ test('scoreRecords chấm điểm heuristic theo id', () => {
     { id: 'b', input: CHU_TRO },
   ]);
   assert.deepEqual(out, {
-    a: { score: 90, scamType: 'Link giả mạo (phishing)' },
-    b: { score: 0, scamType: 'Chưa xác định' },
+    a: { score: 90, scamType: 'Link giả mạo (phishing)', injectionAttempt: false },
+    b: { score: 0, scamType: 'Chưa xác định', injectionAttempt: false },
   });
 });
