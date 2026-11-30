@@ -40,6 +40,12 @@ def test_hybrid_score_lay_max_va_san_blacklist():
     assert hybrid_score(10, 0, inp_user) == 10
     inp_pending = {"links": [{"blacklistPending": True}], "qrTransfers": []}
     assert hybrid_score(10, 0, inp_pending) == 10
+    assert hybrid_score(10, 70, inp) == 69
+    assert hybrid_score(None, 70, inp) == 70
+    inp_apk = {"links": [{"flags": ["apk_download"], "sender": "target"}], "qrTransfers": []}
+    assert hybrid_score(10, 40, inp_apk) == 70
+    inp_apk_user = {"links": [{"flags": ["apk_download"], "sender": "user"}], "qrTransfers": []}
+    assert hybrid_score(10, 0, inp_apk_user) == 10
 
 
 def test_percentile_nearest_rank():

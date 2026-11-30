@@ -144,6 +144,33 @@ describe('analyzeConversation', () => {
     assert.equal(r.riskLevel, 'low');
   });
 
+  const NEWS = {
+    targetUsername: 'Ban_TinTuc', targetReportCount: 0,
+    messages: [{ sender: 'target', text: "Đọc báo chưa? Vụ giả danh công an bắt nạn nhân nạp tiền vào tài khoản 'tạm giữ' đó." }],
+    links: [], qrTransfers: [],
+  };
+
+  test('nhắc tới lừa đảo: heuristic 70 nhưng LLM chấm thấp thì chỉ tới vùng hỏi làm rõ', async () => {
+    const { fetchImpl } = llmReply(OK({ risk_score: 10 }));
+    const r = await analyzeConversation(NEWS, opts(fetchImpl));
+    assert.equal(r.heuristicScore, 70);
+    assert.equal(r.riskScore, 69);
+    assert.equal(r.riskLevel, 'medium');
+  });
+
+  test('LLM lỗi thì heuristic quyết định toàn bộ', async () => {
+    const r = await analyzeConversation(NEWS, { url: '' });
+    assert.equal(r.riskScore, 70);
+    assert.equal(r.riskLevel, 'high');
+  });
+
+  test('link apk của đối phương kích hoạt sàn 70, của người dùng thì không', async () => {
+    const apk = (sender) => ({ ...CHU_TRO, links: [{ url: 'http://a.com/x.apk', flags: ['apk_download'], sender }] });
+    const { fetchImpl } = llmReply(OK({ risk_score: 10 }));
+    assert.equal((await analyzeConversation(apk('target'), opts(fetchImpl))).riskScore, 70);
+    assert.equal((await analyzeConversation(apk('user'), opts(fetchImpl))).riskScore, 10);
+  });
+
   test('seed HoTro_MoMo_247 khi AI lỗi vẫn ra high', async () => {
     const r = await analyzeConversation(HO_TRO_MOMO, { url: '' });
     assert.equal(r.riskScore, 90);

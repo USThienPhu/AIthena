@@ -55,8 +55,11 @@ def to_analyze_request(inp: dict) -> dict:
 
 
 def hybrid_score(llm_score, heuristic_score: int, inp: dict) -> int:
-    score = max(llm_score or 0, heuristic_score)
-    signals = inp.get("links", []) + inp.get("qrTransfers", [])
+    score = heuristic_score if llm_score is None else max(llm_score, min(heuristic_score, 69))
+    links = inp.get("links", [])
+    if any(l.get("sender") != "user" and ("apk_download" in (l.get("flags") or []) or l.get("safe_browsing_flagged")) for l in links):
+        score = max(score, 70)
+    signals = links + inp.get("qrTransfers", [])
     if any(s.get("inBlacklist") is True and s.get("sender") != "user" for s in signals):
         score = max(score, 85)
     return score
