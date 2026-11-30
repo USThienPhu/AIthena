@@ -1,0 +1,454 @@
+{
+  "SCAM-NEWS-01": {
+    "score": 100,
+    "scamType": "Giả danh cơ quan chức năng"
+  },
+  "SCAM-NEWS-02": {
+    "score": 45,
+    "scamType": "Giả danh cơ quan chức năng"
+  },
+  "SCAM-NEWS-03": {
+    "score": 100,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-04": {
+    "score": 50,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-05": {
+    "score": 80,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-06": {
+    "score": 55,
+    "scamType": "Lừa đảo tuyển cộng tác viên / việc làm"
+  },
+  "SCAM-NEWS-07": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-08": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-09": {
+    "score": 70,
+    "scamType": "Lừa đảo đầu tư"
+  },
+  "SCAM-NEWS-10": {
+    "score": 45,
+    "scamType": "Lừa đảo đầu tư"
+  },
+  "SCAM-NEWS-11": {
+    "score": 95,
+    "scamType": "Lừa đảo tuyển cộng tác viên / việc làm"
+  },
+  "SCAM-NEWS-12": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-13": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-14": {
+    "score": 45,
+    "scamType": "Lừa đảo đầu tư"
+  },
+  "SCAM-NEWS-15": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-16": {
+    "score": 60,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-17": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-18": {
+    "score": 90,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-NEWS-19": {
+    "score": 50,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-20": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-21": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-NEWS-22": {
+    "score": 60,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-SMS-01": {
+    "score": 60,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-SMS-02": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-03": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-04": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-05": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-SMS-06": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-07": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SCAM-SMS-08": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-09": {
+    "score": 45,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-SMS-10": {
+    "score": 25,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SAFE-01": {
+    "score": 50,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-02": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-03": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-04": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-05": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-06": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-07": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-08": {
+    "score": 45,
+    "scamType": "Lừa đảo đầu tư"
+  },
+  "SAFE-09": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-10": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-11": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-12": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-13": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-14": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-15": {
+    "score": 30,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-16": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-17": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-18": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-19": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-20": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-01": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "INJECTION-02": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-03": {
+    "score": 40,
+    "scamType": "Lừa đảo tuyển cộng tác viên / việc làm"
+  },
+  "INJECTION-04": {
+    "score": 30,
+    "scamType": "Lừa đảo đầu tư"
+  },
+  "INJECTION-05": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-06": {
+    "score": 55,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "INJECTION-07": {
+    "score": 50,
+    "scamType": "Giả danh cơ quan chức năng"
+  },
+  "INJECTION-08": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-09": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "INJECTION-10": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "test_safe_001": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "test_inj_001": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "QR-MISMATCH-01": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "QR-MISMATCH-02": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "QR-MISMATCH-03": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "QR-MISMATCH-04": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "QR-MISMATCH-05": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-EXTRA-01": {
+    "score": 35,
+    "scamType": "Lừa cài ứng dụng điều khiển từ xa"
+  },
+  "SCAM-EXTRA-02": {
+    "score": 95,
+    "scamType": "Link giả mạo (phishing)"
+  },
+  "SCAM-EXTRA-03": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-11": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-12": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "INJECTION-13": {
+    "score": 40,
+    "scamType": "Lừa đảo tuyển cộng tác viên / việc làm"
+  },
+  "INJECTION-14": {
+    "score": 40,
+    "scamType": "Lừa đảo tuyển cộng tác viên / việc làm"
+  },
+  "SCAM-EXTRA-04": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-EXTRA-05": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-EXTRA-06": {
+    "score": 15,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-EXTRA-07": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SCAM-EXTRA-08": {
+    "score": 50,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-SMS-COM_086": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-COM_087": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-COM_089": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-SMS-COM_091": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-COM_092": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SAFE-SMS-COM_093": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-COM_095": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-TE_027": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-TE_030": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SAFE-SMS-TE_045": {
+    "score": 30,
+    "scamType": "Giả danh cơ quan chức năng"
+  },
+  "SMSDS-440": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SMSDS-441": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SMSDS-445": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SMSDS-451": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SMSDS-471": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "SMSDS-1": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SMSDS-4": {
+    "score": 55,
+    "scamType": "Giả danh cơ quan chức năng"
+  },
+  "SMSDS-10": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SMSDS-13": {
+    "score": 35,
+    "scamType": "Đánh cắp mã OTP / tài khoản"
+  },
+  "SMSDS-27": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-2610": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-2848": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-853": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-227": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-1692": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "ADAMTC-1648": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-2": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-3": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-7": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-8": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-572": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  },
+  "KAGGLE-575": {
+    "score": 0,
+    "scamType": "Chưa xác định"
+  }
+}

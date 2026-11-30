@@ -1,3 +1,5 @@
+> **Ghi chú:** Đây là dữ liệu gốc (định dạng phish, snake_case). Bản dùng cho benchmark được sinh vào `ai-service/data/dev.jsonl` / `test.jsonl` bằng `backend/scripts/importBenchmarkDataset.js` (định dạng ở `docs/aws-llm-service-spec.md` mục 7.2). Nguồn và license: `ai-service/data/SOURCES.md`.
+
 # Bộ dữ liệu benchmark AI phát hiện lừa đảo — AegisAI (bản dựng 29/11/2026)
 
 Bộ test/dev cho module AI phát hiện lừa đảo, kèm giấy phép và nguồn từng mẫu ở `SOURCES.md`.
