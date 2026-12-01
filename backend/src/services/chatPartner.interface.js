@@ -3,7 +3,12 @@
 const User = require('../models/User');
 const Block = require('../models/Block');
 const Message = require('../models/Message');
+const PracticeSession = require('../models/PracticeSession');
+const { getScenario } = require('../config/practiceScenarios');
+const defaultSimulator = require('./simulator.service');
 const { makeConversationId } = require('../utils/conversation');
+
+const { MAX_TURNS, MAX_USER_TEXT, maskUserText, publicMessage } = defaultSimulator;
 
 const MAX_CONTENT_LENGTH = 2000;
 const MAX_FIELD_LENGTH = 200;
@@ -116,6 +121,81 @@ class HumanPartner extends ChatPartner {
   }
 }
 
-// SimulatorBotPartner (P2): gọi SimulatorService.reply(...) khi receiver.isSimulatorBot === true.
+// Chế độ luyện tập (docs/practice-mode-spec.md): tin lưu trong PracticeSession.messages, không ghi collection
+// `messages`. Gọi qua REST, không qua Socket.IO. Tham số thứ hai của interface là id phiên luyện tập.
+class SimulatorBotPartner extends ChatPartner {
+  constructor({ simulator = defaultSimulator } = {}) {
+    super();
+    this.simulator = simulator;
+  }
 
-module.exports = { ChatPartner, HumanPartner, ChatError, MAX_CONTENT_LENGTH };
+  async sendMessage(userId, sessionId, payload) {
+    const body = payload && typeof payload === 'object' ? payload : {};
+    if (!isObjectId(sessionId)) {
+      throw new ChatError('Phiên luyện tập không hợp lệ.', 'INVALID_SESSION_ID');
+    }
+    const raw = typeof body.content === 'string' ? body.content.trim() : '';
+    if (!raw) throw new ChatError('Tin nhắn không được để trống.', 'EMPTY_MESSAGE');
+    if (raw.length > MAX_USER_TEXT) {
+      throw new ChatError(`Tin nhắn luyện tập không được dài quá ${MAX_USER_TEXT} ký tự.`, 'CONTENT_TOO_LONG');
+    }
+
+    // Một lệnh cập nhật duy nhất kiểm tra chủ phiên, trạng thái và số lượt, để hai request đồng thời không vượt giới hạn.
+    const session = await PracticeSession.findOneAndUpdate(
+      { _id: sessionId, userId: String(userId), status: 'active', turnsCount: { $lt: MAX_TURNS } },
+      {
+        $push: { messages: { sender: 'user', text: maskUserText(raw), signalIds: [], source: 'user' } },
+        $inc: { turnsCount: 1 },
+      },
+      { returnDocument: 'after' }
+    );
+    if (!session) throw await this.#explainRejection(userId, sessionId);
+
+    const scenario = getScenario(session.scenarioId);
+    const botTurnIndex = session.messages.filter((m) => m.sender === 'bot').length;
+    const bot = await this.simulator.reply({ scenario, messages: session.messages, botTurnIndex });
+    const botDoc = {
+      sender: 'bot',
+      text: bot.text,
+      signalIds: bot.signalIds,
+      source: bot.source,
+      createdAt: new Date(),
+    };
+
+    // Người dùng có thể đã gửi nhận định trong lúc chờ bot: khi đó không thêm tin bot nữa.
+    const saved = await PracticeSession.findOneAndUpdate(
+      { _id: session._id, status: 'active' },
+      { $push: { messages: botDoc } },
+      { returnDocument: 'after' }
+    );
+    const userMessage = session.messages[session.messages.length - 1];
+    const botMessage = saved ? saved.messages[saved.messages.length - 1] : null;
+    return {
+      userMessage: publicMessage(userMessage),
+      botMessage: botMessage ? publicMessage(botMessage) : null,
+      turnsCount: session.turnsCount,
+      maxTurns: MAX_TURNS,
+    };
+  }
+
+  async #explainRejection(userId, sessionId) {
+    const existing = await PracticeSession.findOne({ _id: sessionId, userId: String(userId) })
+      .select('status')
+      .lean();
+    if (!existing) return new ChatError('Không tìm thấy phiên luyện tập.', 'PRACTICE_SESSION_NOT_FOUND');
+    if (existing.status === 'finished') return new ChatError('Phiên luyện tập đã kết thúc.', 'PRACTICE_FINISHED');
+    return new ChatError(
+      `Bạn đã dùng hết ${MAX_TURNS} lượt nhắn. Hãy gửi nhận định của bạn.`,
+      'PRACTICE_TURN_LIMIT'
+    );
+  }
+}
+
+module.exports = {
+  ChatPartner,
+  HumanPartner,
+  SimulatorBotPartner,
+  ChatError,
+  MAX_CONTENT_LENGTH,
+  isObjectId,
+};
