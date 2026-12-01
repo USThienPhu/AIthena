@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import Logo from './Logo';
 
 // Khung chung cho trang Đăng nhập và Đăng ký.
 export default function AuthLayout({ title, subtitle, children, footer }) {
@@ -6,7 +6,7 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
       <main className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <ShieldCheck className="h-8 w-8 text-brand-primary" aria-hidden="true" />
+          <Logo className="h-12 w-12 shrink-0" />
           <span className="text-2xl font-bold text-brand-primary">AegisAI</span>
         </div>
 

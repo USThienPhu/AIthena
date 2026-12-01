@@ -71,7 +71,8 @@ function ImageAttachment({ imageUrl, onSettled }) {
   );
 }
 
-// Bong bóng tin nhắn. Tin của mình căn phải (nền hồng nhạt), của đối phương căn trái (nền xám nhạt).
+// Bong bóng tin nhắn. Tin của mình căn phải (nền hồng nhạt), của đối phương căn trái (nền trắng).
+// Cả hai có viền và shadow-sm để nổi rõ trên nền lưới chấm bg-chat-pattern của khung chat.
 export default function MessageBubble({ message, isMine, onMediaSettled }) {
   const isImage = message.type === 'image';
   const showQrCard = isImage && message.qrData?.isVietQR === true && message.qrData.accountNumber;
@@ -84,8 +85,8 @@ export default function MessageBubble({ message, isMine, onMediaSettled }) {
         data-mine={isMine ? 'true' : 'false'}
         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[70%] ${
           isMine
-            ? 'rounded-br-sm border border-brand-border bg-brand-soft text-slate-900'
-            : 'rounded-bl-sm bg-slate-100 text-slate-900'
+            ? 'rounded-br-sm border border-brand-border bg-brand-soft text-slate-900 shadow-sm'
+            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 shadow-sm'
         }`}
       >
         {isImage && <ImageAttachment imageUrl={message.imageUrl} onSettled={onMediaSettled} />}

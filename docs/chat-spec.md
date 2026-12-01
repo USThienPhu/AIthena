@@ -75,4 +75,4 @@ class ChatPartner {
 
 ## 6. Yêu cầu Frontend (`client/`)
 - `ChatPage.jsx`: Layout 2 cột (Sidebar danh sách user `w-80` + Khung chat `flex-1`). Tự động cuộn xuống tin nhắn mới nhất.
-- `MessageBubble.jsx`: Tin nhắn của mình căn phải (`bg-pink-50 border-pink-200`), đối phương căn trái (`bg-slate-100`). Nếu có `qrData.isVietQR === true`, render thẻ tóm tắt: `[Icon QR] Ngân hàng: BIDV | STK: 123456789 | Số tiền: 500.000đ`.
+- `MessageBubble.jsx`: Tin nhắn của mình căn phải (`bg-pink-50 border-pink-200`), đối phương căn trái (`bg-white border-slate-200`). Cả hai có `shadow-sm` để nổi trên nền `bg-chat-pattern` (`docs/theme.md` mục 5.4). Nếu có `qrData.isVietQR === true`, render thẻ tóm tắt: `[Icon QR] Ngân hàng: BIDV | STK: 123456789 | Số tiền: 500.000đ`.
