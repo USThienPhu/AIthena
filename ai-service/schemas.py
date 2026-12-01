@@ -83,3 +83,41 @@ class AnalyzeResponse(BaseModel):
 
 class AnalyzeResult(AnalyzeResponse):
     model_id: str
+
+
+class SimSignal(BaseModel):
+    id: str = Field(min_length=1, max_length=60)
+    hint: str = Field(default="", max_length=300)
+
+
+class SimMessage(BaseModel):
+    sender: Literal["user", "bot"]
+    text: str = Field(max_length=2000)
+
+
+class SimulateRequest(BaseModel):
+    """Yêu cầu đóng vai nhân vật cho Practice Mode (docs/aws-llm-service-spec.md mục 8)."""
+    bot_name: str = Field(min_length=1, max_length=60)
+    persona: str = Field(min_length=1, max_length=4000)
+    signals: list[SimSignal] = Field(default=[], max_length=12)
+    # Mạch kịch bản: các tin mẫu theo thứ tự. AI bám theo mạch nhưng tự viết lại lời thoại.
+    outline: list[str] = Field(default=[], max_length=10)
+    next_step: int = Field(default=0, ge=0, le=50)
+    messages: list[SimMessage] = Field(min_length=1, max_length=40)
+
+
+class SimulateResponse(BaseModel):
+    reply: str
+    signals: list[str] = []
+
+    @field_validator("signals", mode="before")
+    @classmethod
+    def _lenient_signals(cls, value):
+        # Trường phụ: sai kiểu thì bỏ qua, không làm hỏng lời thoại.
+        if not isinstance(value, list):
+            return []
+        return [v for v in value if isinstance(v, str)]
+
+
+class SimulateResult(SimulateResponse):
+    model_id: str

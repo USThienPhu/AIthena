@@ -36,11 +36,11 @@ aegisai/
 ├── docs/                       # Toàn bộ spec theo từng module (AI-Driven Development)
 ├── server/                     # Backend Node.js (Express + Socket.IO + Mongoose)
 │   ├── src/
-│   │   ├── config/             # db.js, env.js, bankBins.json
-│   │   ├── models/             # User.js, Message.js, Report.js, Block.js, Blacklist.js, ScamCheck.js
+│   │   ├── config/             # db.js, env.js, bankBins.json, practiceScenarios.js
+│   │   ├── models/             # User.js, Message.js, Report.js, Block.js, Blacklist.js, ScamCheck.js, PracticeSession.js
 │   │   ├── middlewares/        # auth.js, adminOnly.js, upload.js, rateLimit.js
-│   │   ├── services/           # qrParser, linkAnalyzer, llmClient, clarification, chatPartner
-│   │   ├── routes/             # auth, chat, scamCheck, safety, admin
+│   │   ├── services/           # qrParser, linkAnalyzer, llmClient, clarification, chatPartner, simulator
+│   │   ├── routes/             # auth, chat, scamCheck, safety, admin, practice
 │   │   ├── sockets/            # chat.socket.js
 │   │   ├── seeds/              # seedDemo.js
 │   │   └── app.js
@@ -50,7 +50,7 @@ aegisai/
 │       ├── api/                # axiosInstance.js, socket.js
 │       ├── context/            # AuthContext.jsx
 │       ├── components/         # ChatWindow, MessageBubble, PrivacyConfirmModal, ScamResultModal...
-│       └── pages/              # LoginPage, RegisterPage, ChatPage, HistoryPage, TipsPage, AdminPage
+│       └── pages/              # LoginPage, RegisterPage, ChatPage, HistoryPage, TipsPage, PracticePage, AdminPage
 └── ai-service/                 # AWS LLM Service (FastAPI + Amazon Bedrock)
 ```
 

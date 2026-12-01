@@ -73,7 +73,31 @@ describe('Điều hướng và phân quyền', () => {
     expect(within(nav).getByRole('link', { name: 'Tin nhắn' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Lịch sử' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'Mẹo an toàn' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Luyện tập' })).toHaveAttribute('href', '/practice');
     expect(within(nav).queryByRole('link', { name: 'Quản trị' })).not.toBeInTheDocument();
+  });
+
+  it('route /practice hiển thị trang Luyện tập cho user thường', async () => {
+    seedSession(USER);
+    mockApi({
+      'GET /auth/me': () => ({ data: USER }),
+    });
+    renderApp('/practice');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Luyện tập nhận biết lừa đảo' })
+    ).toBeInTheDocument();
+  });
+
+  it('admin không thấy link Luyện tập và bị chuyển khỏi /practice', async () => {
+    seedSession(ADMIN);
+    mockApi({
+      'GET /auth/me': () => ({ data: ADMIN }),
+      'GET /admin/overview': () => ({ data: { flaggedUsers: [], recentReports: [], blacklist: [] } }),
+    });
+    renderApp('/practice');
+    expect(await screen.findByRole('heading', { name: 'Quản trị' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+    expect(within(nav).queryByRole('link', { name: 'Luyện tập' })).not.toBeInTheDocument();
   });
 
   it('user thường vào /admin bị báo không có quyền', async () => {

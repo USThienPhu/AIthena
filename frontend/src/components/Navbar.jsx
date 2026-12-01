@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { History, Lightbulb, LogOut, Menu, MessageCircle, ShieldCheck, UserRound, X } from 'lucide-react';
+import {
+  GraduationCap,
+  History,
+  Lightbulb,
+  LogOut,
+  Menu,
+  MessageCircle,
+  ShieldCheck,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
 
@@ -8,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/', label: 'Tin nhắn', Icon: MessageCircle, end: true, userOnly: true },
   { to: '/history', label: 'Lịch sử', Icon: History, userOnly: true },
   { to: '/tips', label: 'Mẹo an toàn', Icon: Lightbulb, userOnly: true },
+  { to: '/practice', label: 'Luyện tập', Icon: GraduationCap, userOnly: true },
   { to: '/admin', label: 'Quản trị', Icon: ShieldCheck, adminOnly: true },
 ];
 

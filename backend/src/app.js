@@ -13,6 +13,7 @@ const chatRoutes = require('./routes/chat.routes');
 const scamCheckRoutes = require('./routes/scamCheck.routes');
 const safetyRoutes = require('./routes/safety.routes');
 const adminRoutes = require('./routes/admin.routes');
+const practiceRoutes = require('./routes/practice.routes');
 const { registerChatSocket } = require('./sockets/chat.socket');
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/messages', chatRoutes);
 app.use('/api/scam-check', scamCheckRoutes);
 app.use('/api', safetyRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/practice', practiceRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ message: 'Không tìm thấy đường dẫn yêu cầu.', code: 'NOT_FOUND' });
