@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import useChatSocket from '../hooks/useChatSocket';
 import ChatEmptyIllustration from '../components/ChatEmptyIllustration';
+import PulseRings from '../components/decor/PulseRings';
 import ChatWindow from '../components/ChatWindow';
 import UserSidebar from '../components/UserSidebar';
 import { getPeerId, mergeMessages } from '../utils/chatFormat';
@@ -121,7 +122,7 @@ export default function ChatPage() {
     <div className="flex h-[calc(100vh-3.5rem)] min-h-0 bg-white supports-[height:100dvh]:h-[calc(100dvh-3.5rem)]">
       <aside
         aria-label="Danh sách người dùng"
-        className={`${selectedUser ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-slate-200 bg-white md:w-80 md:shrink-0`}
+        className={`${selectedUser ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-brand-border/60 bg-linear-to-b from-white to-blush-50 md:w-80 md:shrink-0`}
       >
         <UserSidebar
           users={users}
@@ -150,23 +151,19 @@ export default function ChatPage() {
             onBack={() => setSelectedId(null)}
           />
         ) : (
-          <div className="bg-chat-pattern relative flex flex-1 items-center justify-center overflow-hidden px-4">
-            {/* Quầng sáng thương hiệu phía sau card, chỉ để trang trí. */}
-            <div
-              className="pointer-events-none absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-soft blur-3xl"
-              aria-hidden="true"
-            />
-            <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center shadow-sm backdrop-blur-xs">
-              <ChatEmptyIllustration className="mx-auto h-36 w-auto max-w-full" />
-              <h1 className="mt-4 text-base font-semibold text-slate-900">
+          <div className="bg-chat-pattern relative flex flex-1 items-center justify-center overflow-hidden px-4 py-6">
+            {/* Thẻ mận đậm phát sáng: vòng radar đồng tâm + tấm khiên 3D. */}
+            <div className="bg-plum-hero relative z-10 w-full max-w-lg animate-rise-in overflow-hidden rounded-3xl border border-white/10 px-6 pt-4 pb-8 text-center shadow-lift sm:px-10">
+              <PulseRings className="absolute top-1/2 left-1/2 w-[120%] max-w-none -translate-x-1/2 -translate-y-[58%] text-plum-100" />
+              <ChatEmptyIllustration className="relative mx-auto h-44 w-auto max-w-full" />
+              <h1 className="relative mt-2 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
                 Chọn một cuộc trò chuyện để bắt đầu
               </h1>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              <p className="relative mt-2 text-sm leading-relaxed text-plum-100">
                 Chọn một người dùng ở danh sách bên trái để nhắn tin.
               </p>
-              {/* text-brand-hover thay cho text-brand-primary: chữ nhỏ trên nền brand-soft cần tương phản >= 4.5:1. */}
-              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-hover">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+              <p className="relative mt-5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-glow-pink" aria-hidden="true" />
                 Kiểm tra lừa đảo bằng AI, chỉ khi bạn yêu cầu
               </p>
             </div>

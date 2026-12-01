@@ -60,17 +60,17 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
       className="flex h-[calc(100vh-3.5rem)] min-h-0 flex-col bg-white supports-[height:100dvh]:h-[calc(100dvh-3.5rem)]"
       aria-label={`Cuộc trò chuyện luyện tập với ${session.botName}`}
     >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-brand-border/60 bg-white px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-none">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-primary"
+            className="avatar-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
             aria-hidden="true"
           >
             {getInitial(session.botName)}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-slate-900">{session.botName}</h1>
-            <p className="text-xs text-slate-600">
+            <h1 className="truncate text-base font-bold text-plum-900">{session.botName}</h1>
+            <p className="mt-0.5 inline-flex items-center rounded-full bg-brand-soft px-2 py-0.5 font-mono text-xs font-semibold text-brand-hover">
               Lượt {session.turnsCount}/{session.maxTurns}
             </p>
           </div>
@@ -81,7 +81,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
             type="button"
             onClick={onOpenGuess}
             disabled={sending}
-            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 md:flex-none"
+            className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl btn-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 md:flex-none"
           >
             {GUESS_BUTTON_LABEL}
           </button>
@@ -98,7 +98,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
 
       <p
         role="note"
-        className="border-b border-brand-border bg-brand-soft px-4 py-1.5 text-center text-xs font-semibold text-brand-hover"
+        className="bg-plum-card px-4 py-1.5 text-center text-xs font-bold tracking-wide text-white"
       >
         {SIMULATION_LABEL}
       </p>
@@ -132,7 +132,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-slate-200 bg-white p-3">
+      <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-brand-border/60 bg-white p-3">
         <div className="min-w-0 flex-1">
           {/* Chữ 16px trên mobile để iOS không tự phóng to trang khi chạm vào ô nhập. */}
           <textarea
@@ -145,7 +145,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
             disabled={limitReached}
             aria-label="Nhập tin nhắn luyện tập"
             placeholder="Nhập tin nhắn luyện tập..."
-            className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+            className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-blush-50 px-3.5 py-2.5 text-base text-slate-900 transition-[background-color,border-color,box-shadow] duration-200 placeholder:text-slate-600 focus:border-brand-primary focus:bg-white focus:shadow-[0_0_0_4px_rgb(216_45_139/0.12)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
           />
           {draft.length >= COUNTER_THRESHOLD && (
             <p className="mt-1 text-right font-mono text-xs text-slate-600">
@@ -156,7 +156,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
         <button
           type="submit"
           disabled={!canSend}
-          className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
+          className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl btn-brand px-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
         >
           <SendHorizontal className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Gửi</span>

@@ -14,6 +14,8 @@ import axiosInstance from '../api/axiosInstance';
 import getErrorMessage from '../api/getErrorMessage';
 import { useToast } from '../context/ToastContext';
 import { REPORT_REASONS } from '../components/ReportModal';
+import PageHeader from '../components/PageHeader';
+import GlossyShield from '../components/decor/GlossyShield';
 
 const REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((item) => [item.value, item.label]));
 
@@ -121,29 +123,35 @@ export default function AdminPage() {
     : [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-brand-primary" aria-hidden="true" />
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Quản trị</h1>
-            <p className="text-sm text-slate-600">
-              Theo dõi tài khoản bị báo cáo nhiều lần và phê duyệt danh sách đen (Blacklist).
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={loadOverview}
-          disabled={status === 'loading'}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RotateCcw className="h-4 w-4" aria-hidden="true" />
-          Làm mới
-        </button>
-      </div>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
+      <PageHeader
+        eyebrow="Bảng điều khiển an toàn"
+        title={
+          <span className="inline-flex items-center gap-3">
+            <ShieldCheck className="h-8 w-8 shrink-0 text-brand-primary" aria-hidden="true" />
+            Quản trị
+          </span>
+        }
+        description="Theo dõi tài khoản bị báo cáo nhiều lần và phê duyệt danh sách đen (Blacklist)."
+        actions={
+          <button
+            type="button"
+            onClick={loadOverview}
+            disabled={status === 'loading'}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-brand-border bg-white px-4 text-sm font-semibold text-brand-hover transition-colors duration-200 hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Làm mới
+          </button>
+        }
+        art={<GlossyShield className="h-28 w-auto" />}
+      />
 
-      <div role="tablist" aria-label="Danh mục quản trị" className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div
+        role="tablist"
+        aria-label="Danh mục quản trị"
+        className="mt-8 inline-flex flex-wrap gap-1 rounded-2xl border border-brand-border/60 bg-white/80 p-1 shadow-card"
+      >
         <button
           type="button"
           role="tab"
@@ -151,13 +159,13 @@ export default function AdminPage() {
           onClick={() => setActiveTab('users')}
           className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors duration-200 ${
             activeTab === 'users'
-              ? 'bg-brand-soft text-brand-primary'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              ? 'bg-plum-900 text-white shadow-glow'
+              : 'text-slate-600 hover:bg-brand-soft hover:text-brand-hover'
           }`}
         >
           <Flag className="h-4 w-4" aria-hidden="true" />
           Tài khoản bị báo cáo nhiều
-          <span className="rounded-full bg-white px-2 py-0.5 font-mono text-xs text-slate-900">
+          <span className="rounded-full bg-brand-soft px-2 py-0.5 font-mono text-xs font-bold text-brand-hover">
             {overview.flaggedUsers.length}
           </span>
         </button>
@@ -169,13 +177,13 @@ export default function AdminPage() {
           onClick={() => setActiveTab('blacklist')}
           className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors duration-200 ${
             activeTab === 'blacklist'
-              ? 'bg-brand-soft text-brand-primary'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              ? 'bg-plum-900 text-white shadow-glow'
+              : 'text-slate-600 hover:bg-brand-soft hover:text-brand-hover'
           }`}
         >
           <ShieldAlert className="h-4 w-4" aria-hidden="true" />
           Danh sách Blacklist
-          <span className="rounded-full bg-white px-2 py-0.5 font-mono text-xs text-slate-900">
+          <span className="rounded-full bg-brand-soft px-2 py-0.5 font-mono text-xs font-bold text-brand-hover">
             {overview.blacklist.length}
           </span>
         </button>
@@ -196,7 +204,7 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={loadOverview}
-            className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover"
+            className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl btn-brand px-4 text-sm font-semibold text-white"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             Thử lại
@@ -207,13 +215,13 @@ export default function AdminPage() {
       {status === 'ready' && activeTab === 'users' && (
         <div className="mt-6">
           {overview.flaggedUsers.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+            <p className="rounded-3xl border border-brand-border/60 bg-white/90 p-8 text-center text-sm text-slate-600 shadow-card">
               Chưa có tài khoản nào bị báo cáo.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="overflow-x-auto rounded-3xl border border-brand-border/60 bg-white/95 shadow-card">
               <table className="w-full min-w-[540px] border-collapse text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                <thead className="border-b border-brand-border/60 bg-blush-50 text-xs font-bold tracking-wide text-brand-hover uppercase">
                   <tr>
                     <th className="px-4 py-3">Tài khoản</th>
                     <th className="px-4 py-3">Số lượt báo cáo</th>
@@ -223,7 +231,7 @@ export default function AdminPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {overview.flaggedUsers.map((u) => (
-                    <tr key={u._id} className="hover:bg-slate-50">
+                    <tr key={u._id} className="transition-colors duration-200 hover:bg-blush-50">
                       <td className="px-4 py-3 font-semibold text-slate-900">{u.username}</td>
                       <td className="px-4 py-3 font-mono text-slate-900">{u.reportCount}</td>
                       <td className="px-4 py-3">
@@ -259,7 +267,7 @@ export default function AdminPage() {
       {status === 'ready' && activeTab === 'blacklist' && (
         <div className="mt-6">
           {overview.blacklist.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+            <p className="rounded-3xl border border-brand-border/60 bg-white/90 p-8 text-center text-sm text-slate-600 shadow-card">
               Danh sách Blacklist hiện đang trống.
             </p>
           ) : (
@@ -270,7 +278,7 @@ export default function AdminPage() {
                 return (
                   <div
                     key={item._id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-white/95 p-5 shadow-card transition-[box-shadow,border-color] duration-200 hover:border-brand-border hover:shadow-lift sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -294,7 +302,7 @@ export default function AdminPage() {
                         type="button"
                         disabled={busy || item.status === 'confirmed'}
                         onClick={() => handleUpdateBlacklist(item._id, 'confirmed')}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 text-xs font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl btn-brand px-3.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Xác nhận
@@ -319,7 +327,7 @@ export default function AdminPage() {
 
       {selectedUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center scrim-plum p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) setSelectedUser(null);
           }}
@@ -328,7 +336,7 @@ export default function AdminPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="evidence-modal-title"
-            className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden animate-dialog-in rounded-3xl border border-white/70 bg-white shadow-[0_32px_80px_-24px_rgb(31_4_19/0.55)]"
           >
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
               <div>
@@ -387,11 +395,11 @@ export default function AdminPage() {
               )}
             </div>
 
-            <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-6 py-3">
+            <div className="flex justify-end border-t border-slate-200 bg-blush-50 px-6 py-3">
               <button
                 type="button"
                 onClick={() => setSelectedUser(null)}
-                className="min-h-11 cursor-pointer rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover"
+                className="min-h-11 cursor-pointer rounded-xl btn-brand px-5 text-sm font-semibold text-white"
               >
                 Đóng
               </button>

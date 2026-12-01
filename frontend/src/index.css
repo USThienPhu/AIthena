@@ -3,15 +3,38 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens của AegisAI (nguồn: docs/theme.md).
+ * Design tokens của AegisAI.
+ * Nền mận đậm cho khu vực nổi bật, màu chủ đạo hồng magenta, và một hệ gradient duy nhất: hồng → cam (#FF9A62).
+ * Họa tiết riêng: tấm khiên 3D có vòng quỹ đạo (lấy từ logo), vòng radar đồng tâm và lưới chấm.
  * Component chỉ dùng class sinh từ các token này, không viết mã hex trực tiếp.
  */
 @theme {
   /* Màu thương hiệu */
   --color-brand-primary: #d82d8b;
   --color-brand-hover: #b91c72;
+  --color-brand-deep: #8f1257;
   --color-brand-soft: #fdf2f8;
   --color-brand-border: #fbcfe8;
+
+  /* Mận đậm: nền tối cho Navbar, hero và thẻ nổi bật. Chữ trên nền này dùng white hoặc plum-100/200. */
+  --color-plum-950: #1f0413;
+  --color-plum-900: #330720;
+  --color-plum-800: #4a0b2f;
+  --color-plum-700: #6b1145;
+  --color-plum-200: #f3c6dd;
+  --color-plum-100: #fbe4f0;
+
+  /*
+   * Hai đầu của hệ gradient hồng → cam. Chỉ dùng cho gradient, viền, icon/chữ trên nền tối và họa tiết.
+   * Không dùng accent-orange làm màu chữ trên nền sáng (tương phản chỉ khoảng 2:1).
+   */
+  --color-glow-pink: #ff7ac0;
+  --color-accent-orange: #ff9a62;
+  --color-orange-50: #fff4ec;
+  --color-orange-200: #ffd2b8;
+
+  /* Nền sáng có sắc độ (thay cho nền xám phẳng) */
+  --color-blush-50: #fff6fa;
 
   /* Màu mức độ rủi ro AI: thấp (< 30) */
   --color-risk-low-bg: #ecfdf5;
@@ -34,24 +57,204 @@
   /* Font chữ */
   --font-sans: 'Plus Jakarta Sans Variable', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Bóng đổ có sắc hồng mận, cùng một thang cho thẻ, thẻ nổi và nút chính */
+  --shadow-card: 0 1px 2px rgb(74 11 47 / 0.05), 0 10px 28px -14px rgb(74 11 47 / 0.18);
+  --shadow-lift: 0 2px 6px rgb(74 11 47 / 0.06), 0 22px 44px -18px rgb(216 45 139 / 0.38);
+  --shadow-glow: 0 10px 28px -10px rgb(216 45 139 / 0.55), 0 6px 18px -12px rgb(255 154 98 / 0.6);
+
+  /* Chuyển động: chỉ dùng transform/opacity. Tắt toàn bộ khi người dùng bật giảm chuyển động. */
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-twinkle: twinkle 3.2s ease-in-out infinite;
+  --animate-dialog-in: dialog-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-rise-in: rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.55;
+      transform: scale(0.82);
+    }
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Nền ứng dụng: hồng phấn với quầng hồng và cam rất nhạt ở hai góc trên, không bao giờ là xám phẳng. */
+@utility bg-app-aurora {
+  background-color: var(--color-blush-50);
+  background-image:
+    radial-gradient(56rem 26rem at 0% 0%, rgb(255 122 192 / 0.16), transparent 60%),
+    radial-gradient(48rem 26rem at 100% 0%, rgb(255 154 98 / 0.16), transparent 62%);
+  background-attachment: fixed;
+}
+
+/* Nền mận đậm có quầng sáng magenta và cam, dùng cho hero đăng nhập, empty state và Loading. */
+@utility bg-plum-hero {
+  background-color: var(--color-plum-950);
+  background-image:
+    radial-gradient(40rem 30rem at 85% 30%, rgb(216 45 139 / 0.5), transparent 62%),
+    radial-gradient(34rem 24rem at 100% 100%, rgb(255 154 98 / 0.3), transparent 68%),
+    linear-gradient(160deg, var(--color-plum-900), var(--color-plum-950));
+}
+
+/* Thẻ tối nổi bật: mận đậm, quầng hồng → cam ở góc dưới phải. */
+@utility bg-plum-card {
+  background-color: var(--color-plum-900);
+  background-image:
+    radial-gradient(26rem 14rem at 100% 100%, rgb(255 154 98 / 0.35), transparent 70%),
+    radial-gradient(22rem 14rem at 80% 0%, rgb(216 45 139 / 0.45), transparent 70%),
+    linear-gradient(160deg, var(--color-plum-800), var(--color-plum-950));
+}
+
+/* Lưới chấm sáng trên nền tối, mờ dần ra rìa. Đặt trên một lớp absolute, aria-hidden. */
+@utility bg-dots-glow {
+  background-image: radial-gradient(rgb(255 255 255 / 0.12) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 60% 40%, black 25%, transparent 72%);
+}
+
+/* Lưới chấm hồng trên nền sáng, mờ dần ra rìa. */
+@utility bg-dots-faint {
+  background-image: radial-gradient(rgb(216 45 139 / 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
 }
 
 /*
- * Nền khu vực chat: slate-50 với lưới chấm slate-300 cách nhau 20px.
- * Họa tiết tĩnh, không chuyển động. Bong bóng tin nhắn và thẻ cảnh báo có nền và viền riêng nên vẫn tách khỏi nền.
+ * Nền khu vực chat: hồng phấn rất nhạt với lưới chấm hồng cách nhau 20px. Họa tiết tĩnh.
+ * Bong bóng tin nhắn có nền và viền riêng nên vẫn tách khỏi nền.
  */
 @utility bg-chat-pattern {
-  background-color: var(--color-slate-50);
-  background-image: radial-gradient(var(--color-slate-300) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: var(--color-blush-50);
+  background-image:
+    radial-gradient(rgb(216 45 139 / 0.16) 1px, transparent 1px),
+    linear-gradient(180deg, rgb(255 244 236 / 0.8), rgb(255 246 250 / 0));
+  background-size:
+    20px 20px,
+    100% 100%;
+}
+
+/* Chữ gradient hồng → cam, chỉ dùng trên nền tối (cả hai đầu đều sáng nên vẫn dễ đọc). */
+@utility text-gradient-warm {
+  background-image: linear-gradient(100deg, var(--color-glow-pink) 0%, var(--color-accent-orange) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Vạch gradient hồng → cam (nhãn phía trên tiêu đề, gạch chân mục đang chọn). */
+@utility bg-gradient-warm {
+  background-image: linear-gradient(90deg, var(--color-brand-primary), var(--color-accent-orange));
+}
+
+/*
+ * Nút hành động chính: gradient hồng → cam, bóng phát sáng, nổi nhẹ khi hover (không làm lệch bố cục).
+ * Cam chỉ xuất hiện ở góc dưới phải; phần giữa nút (nơi có chữ trắng) vẫn là magenta để đủ tương phản.
+ */
+@utility btn-brand {
+  background-color: var(--color-brand-primary);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-brand-hover) 0%,
+    var(--color-brand-primary) 55%,
+    var(--color-brand-primary) 74%,
+    var(--color-accent-orange) 100%
+  );
+  color: #ffffff;
+  box-shadow: var(--shadow-glow);
+  transition-property: transform, box-shadow, filter, opacity;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+    box-shadow:
+      0 14px 32px -10px rgb(216 45 139 / 0.65),
+      0 8px 22px -12px rgb(255 154 98 / 0.75);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+    filter: brightness(0.96);
+    transition-duration: 80ms;
+  }
+
+  &:disabled {
+    box-shadow: none;
+  }
+}
+
+/* Avatar chữ cái đầu: gradient hồng → cam ở góc, chữ trắng nằm giữa trên nền magenta. */
+@utility avatar-brand {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-brand-hover) 0%,
+    var(--color-brand-primary) 55%,
+    var(--color-accent-orange) 110%
+  );
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 4px 10px -4px rgb(216 45 139 / 0.55);
+}
+
+/* Lớp phủ phía sau modal: mận đậm mờ, che đủ để nội dung modal tách khỏi nền. */
+@utility scrim-plum {
+  background-color: rgb(31 4 19 / 0.62);
+  backdrop-filter: blur(4px);
 }
 
 @layer base {
+  html {
+    color-scheme: light;
+  }
+
   body {
-    background-color: var(--color-slate-50);
+    background-color: var(--color-blush-50);
     color: var(--color-slate-900);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-border);
+    color: var(--color-plum-900);
   }
 
   :focus-visible {
@@ -64,6 +267,7 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }

@@ -100,7 +100,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl btn-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}

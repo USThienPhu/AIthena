@@ -15,7 +15,7 @@ export default function TextField({
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-900">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-plum-900">
         {label}
       </label>
       <div className="relative">
@@ -25,7 +25,7 @@ export default function TextField({
           type={type}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={describedBy}
-          className={`h-11 w-full rounded-xl border bg-slate-100 px-3 text-base text-slate-900 transition-colors duration-200 placeholder:text-slate-500 focus:bg-white ${
+          className={`h-12 w-full rounded-xl border bg-blush-50 px-3.5 text-base text-slate-900 transition-[background-color,border-color,box-shadow] duration-200 placeholder:text-slate-500 hover:border-brand-border focus:border-brand-primary focus:bg-white focus:shadow-[0_0_0_4px_rgb(216_45_139/0.12)] ${
             endAdornment ? 'pr-12' : ''
           } ${error ? 'border-risk-high-accent' : 'border-slate-200'}`}
           {...inputProps}
