@@ -54,6 +54,11 @@ function toAnalyzeRequest(input) {
   };
 }
 
+// Trường phụ: ai-service cũ không trả về, hoặc sai kiểu, thì coi như không có câu gợi ý.
+function toSuggestedQuestions(value) {
+  return Array.isArray(value) ? value.filter((q) => typeof q === 'string') : [];
+}
+
 function isValidResponse(d) {
   return (
     d &&
@@ -97,7 +102,7 @@ async function analyzeConversation(input, options = {}) {
   const latencyMs = Date.now() - started;
   const llmScore = llm ? llm.risk_score : null;
 
-  // Khi LLM trả lời được, heuristic chỉ đẩy tới vùng hỏi làm rõ (spec mục 3.2).
+  // Khi LLM trả lời được, heuristic chỉ đẩy tới vùng nghi ngờ 30–69 (spec mục 3.2).
   // Có dấu hiệu thao túng AI thì không giới hạn heuristic: LLM có thể đã bị thao túng.
   const cap = heuristic.injectionAttempt ? 100 : 69;
   let riskScore = llm ? Math.max(llmScore, Math.min(heuristic.score, cap)) : heuristic.score;
@@ -137,6 +142,7 @@ async function analyzeConversation(input, options = {}) {
     scamType,
     suspiciousSigns,
     advice: llm && llm.advice.length > 0 ? llm.advice.map(String) : DEFAULT_ADVICE[riskLevel],
+    suggestedQuestions: llm ? toSuggestedQuestions(llm.suggested_questions) : [],
     analysisSource: llm ? 'llm' : 'heuristic',
     llmScore,
     heuristicScore: heuristic.score,

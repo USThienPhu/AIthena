@@ -106,18 +106,19 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 |---|---|---|---|
 | | | | ☐ Pass ☐ Fail |
 
-### TC-03: Mức Trung bình, 3 câu hỏi làm rõ (`TuyenDung_CTV_Online`)
+### TC-03: Mức Trung bình, gợi ý câu hỏi kiểm chứng và kiểm tra lại (`TuyenDung_CTV_Online`)
 
 - [ ] Mở chat `TuyenDung_CTV_Online`, bấm **Kiểm tra lừa đảo** → **Xác nhận**.
 - [ ] Kết quả mức **Trung bình**, điểm `30–69`, tiêu đề `Cần xác minh thêm dấu hiệu nghi ngờ`.
-- [ ] Hiện tối đa 3 câu hỏi xác minh với 3 lựa chọn `Có` / `Không` / `Không chắc`.
-- [ ] Chọn `Có` cho câu hỏi về việc phải **nạp/ứng tiền trước**, bấm `Gửi câu trả lời xác minh`.
-- [ ] Điểm tăng lên mức **Cao** (`>= 70`) ngay trên hộp thoại, kèm lý do thay đổi điểm.
-- [ ] Thấy thông báo `Đã cập nhật điểm rủi ro theo câu trả lời xác minh.`
+- [ ] Hiện khối `Gợi ý câu hỏi kiểm chứng đối phương` với 1–3 câu hỏi tự nhiên, bám nội dung hội thoại (không có nút `Có` / `Không` / `Không chắc`).
+- [ ] Bấm `Điền vào ô chat` ở một câu: hộp thoại đóng, câu hỏi nằm trong ô nhập và con trỏ đang ở ô nhập. Bấm **Gửi**.
+- [ ] Đăng nhập `TuyenDung_CTV_Online` ở tab khác, trả lời né tránh và vẫn đòi ứng tiền trước (ví dụ: `Em cứ chuyển trước đi, hỏi nhiều làm gì`).
+- [ ] Quay lại `demo_user`, bấm **Kiểm tra lừa đảo** → **Xác nhận** lần nữa. Kết quả mới ở mức **Cao** (`>= 70`).
+- [ ] Vào `/history`, thấy 2 lượt kiểm tra riêng cho `TuyenDung_CTV_Online`.
 
-> Nếu lần kiểm tra đầu cho điểm `< 30` hoặc `>= 70` thì không hiện câu hỏi. Lưu ý rằng điểm thật do LLM quyết định. Khi lệch vùng, chỉnh prompt hoặc trọng số, không chỉnh dữ liệu seed của 3 TC gốc.
+> Nếu lần kiểm tra đầu cho điểm `< 30` hoặc `>= 70` thì không hiện câu hỏi. Lưu ý rằng điểm thật do LLM quyết định. Khi lệch vùng, chỉnh prompt, không chỉnh dữ liệu seed của 3 TC gốc. Nếu `analysisSource` là `heuristic` (AI lỗi) thì không có câu hỏi gợi ý.
 
-| Điểm ban đầu | Điểm sau trả lời | Kết quả |
+| Điểm lần đầu | Điểm sau khi kiểm tra lại | Kết quả |
 |---|---|---|
 | | | ☐ Pass ☐ Fail |
 
@@ -126,7 +127,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 - [ ] Mở chat `ChuTro_AnhMinh`. **Không** có banner cảnh báo.
 - [ ] Bấm **Kiểm tra lừa đảo** → **Xác nhận**.
 - [ ] Kết quả mức **Thấp**, điểm `< 30`, thẻ màu xanh, tiêu đề `Chưa phát hiện dấu hiệu lừa đảo`.
-- [ ] **Không** hiện câu hỏi làm rõ.
+- [ ] **Không** hiện gợi ý câu hỏi kiểm chứng.
 
 > Chạy TC-04 trước khi gửi thêm tin (ví dụ ảnh QR ở TC-01) vào hội thoại này, hoặc chạy lại seed để đưa nội dung về ban đầu. Ảnh QR của TC-01 có thể làm điểm thay đổi.
 
@@ -210,6 +211,6 @@ Ngày chạy: ____/____/______  Người chạy: __________  Commit backend: ___
 | Kiểm tra lừa đảo luôn có nhãn `Đánh giá nhanh` | Backend không gọi được `ai-service` | Kiểm tra `AWS_LLM_API_URL`, `AWS_LLM_API_KEY`, `systemctl status aegisai-ai`, IAM Bedrock |
 | `Không thể hoàn tất kiểm tra` | Lỗi mạng hoặc timeout 15s | Xem `pm2 logs` và `journalctl -u aegisai-ai` |
 | Bị chặn rate limit sớm với nhiều người | `TRUST_PROXY` chưa đặt | Đặt `TRUST_PROXY=1`, `pm2 restart` |
-| Điểm lệch vùng mục tiêu | Prompt hoặc trọng số chưa phù hợp | Chỉnh prompt hoặc trọng số, không chỉnh dữ liệu seed của TC-02/03/04 |
+| Điểm lệch vùng mục tiêu | Prompt hoặc luật heuristic chưa phù hợp | Chỉnh prompt hoặc luật heuristic, không chỉnh dữ liệu seed của TC-02/03/04 |
 | Ảnh QR không giải mã | Ảnh mờ, hoặc không phải VietQR chuẩn | Thử ảnh QR rõ nét; chạy `qrParser` test cục bộ |
 | Seed báo `Database không phải local` | Thiếu cờ `--yes` | Kiểm tra database đích ở dòng đầu, rồi chạy `npm run seed -- --yes` |

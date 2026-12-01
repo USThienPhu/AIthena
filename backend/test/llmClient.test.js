@@ -85,6 +85,25 @@ describe('analyzeConversation', () => {
     assert.deepEqual(r.advice, ['Dừng lại.']);
   });
 
+  test('chuyển suggested_questions của LLM thành suggestedQuestions, thiếu hoặc sai kiểu thì là mảng rỗng', async () => {
+    const questions = ['Chị cho em xin tên công ty nhé?', 'Sao phải ứng tiền trước vậy chị?'];
+    let r = await analyzeConversation(TUYEN_DUNG_CTV, opts(llmReply(OK({ risk_score: 50, suggested_questions: questions })).fetchImpl));
+    assert.deepEqual(r.suggestedQuestions, questions);
+
+    r = await analyzeConversation(TUYEN_DUNG_CTV, opts(llmReply(OK({ risk_score: 50 })).fetchImpl));
+    assert.deepEqual(r.suggestedQuestions, []);
+
+    r = await analyzeConversation(TUYEN_DUNG_CTV, opts(llmReply(OK({ risk_score: 50, suggested_questions: 'Bạn là ai?' })).fetchImpl));
+    assert.equal(r.analysisSource, 'llm');
+    assert.deepEqual(r.suggestedQuestions, []);
+  });
+
+  test('LLM lỗi thì không có câu hỏi gợi ý', async () => {
+    const r = await analyzeConversation(TUYEN_DUNG_CTV, { url: '' });
+    assert.equal(r.riskLevel, 'medium');
+    assert.deepEqual(r.suggestedQuestions, []);
+  });
+
   test('scam_type ngoài danh sách thì dùng của heuristic', async () => {
     const { fetchImpl } = llmReply(OK({ risk_score: 50, scam_type: 'Loại lạ' }));
     const r = await analyzeConversation(TUYEN_DUNG_CTV, opts(fetchImpl));
@@ -150,7 +169,7 @@ describe('analyzeConversation', () => {
     links: [], qrTransfers: [],
   };
 
-  test('nhắc tới lừa đảo: heuristic 70 nhưng LLM chấm thấp thì chỉ tới vùng hỏi làm rõ', async () => {
+  test('nhắc tới lừa đảo: heuristic 70 nhưng LLM chấm thấp thì chỉ tới vùng nghi ngờ 30–69', async () => {
     const { fetchImpl } = llmReply(OK({ risk_score: 10 }));
     const r = await analyzeConversation(NEWS, opts(fetchImpl));
     assert.equal(r.heuristicScore, 70);

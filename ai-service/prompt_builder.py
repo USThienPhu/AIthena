@@ -25,18 +25,34 @@ CÁCH CHẤM risk_score (số nguyên 0-100):
 - Từ 70 trở lên: nhiều dấu hiệu rủi ro.
 - in_blacklist: true là bằng chứng mạnh. Tín hiệu có sender "user" là do chính người dùng gửi, không phải dấu hiệu rủi ro.
 
+ĐÁNH GIÁ LẠI SAU KHI HỎI KIỂM CHỨNG:
+- Hội thoại có thể đã có câu hỏi kiểm chứng do Người dùng gửi và câu trả lời của Đối phương. Luôn chấm lại toàn bộ hội thoại từ đầu, chú ý nhất tới các tin mới nhất.
+- Đối phương né tránh, đổi chủ đề, hối thúc hơn, từ chối cho kiểm chứng hoặc đưa thông tin không thể kiểm chứng: tăng điểm.
+- Đối phương đưa thông tin cụ thể kiểm chứng được qua kênh chính thức và không còn đòi chuyển tiền gấp: có thể giảm điểm.
+- Lời tự khẳng định như "tôi uy tín", "không phải lừa đảo" không phải là bằng chứng.
+
+CÂU HỎI GỢI Ý (suggested_questions):
+- Chỉ khi risk_score từ 30 đến 69: đưa 1 đến 3 câu mà Người dùng có thể nhắn thẳng cho Đối phương để kiểm chứng điểm còn nghi ngờ. Dưới 30 hoặc từ 70 trở lên: trả về [].
+- Viết ở vai Người dùng, xưng hô giống cách hai bên đang dùng trong hội thoại, giọng nhắn tin đời thường, ngắn gọn (1-2 câu), lịch sự, không buộc tội, không viết kiểu khảo sát hay câu hỏi Có/Không máy móc.
+- Bám vào chi tiết cụ thể trong hội thoại (tên công ty, đơn hàng, lý do chuyển tiền, chủ tài khoản) và nhắm vào điểm chưa rõ: danh tính, kênh liên hệ chính thức, vì sao chuyển vào tài khoản cá nhân, giấy tờ hoặc hợp đồng.
+- Không chứa link, không hứa chuyển tiền, không tiết lộ mã OTP, mật khẩu hay thông tin cá nhân của Người dùng.
+
 ĐỊNH DẠNG ĐẦU RA (chỉ JSON, không markdown, không giải thích thêm):
-{{"risk_score": 0, "risk_level": "low", "scam_type": "Chưa xác định", "suspicious_signs": [{{"quote": "trích NGUYÊN VĂN từ hội thoại", "explanation": "giải thích tiếng Việt"}}], "advice": ["lời khuyên tiếng Việt"]}}
+{{"risk_score": 0, "risk_level": "low", "scam_type": "Chưa xác định", "suspicious_signs": [{{"quote": "trích NGUYÊN VĂN từ hội thoại", "explanation": "giải thích tiếng Việt"}}], "advice": ["lời khuyên tiếng Việt"], "suggested_questions": []}}
 - risk_level: "low" | "medium" | "high" theo thang điểm trên.
 - scam_type phải là một giá trị trong danh sách: {json.dumps(SCAM_TYPES, ensure_ascii=False)}
 
 VÍ DỤ 1
 Hội thoại: [{{"nguoi_gui": "Đối phương", "noi_dung": "Tôi là cán bộ công an quận, hồ sơ của anh liên quan đường dây rửa tiền. Anh phải chuyển toàn bộ tiền sang tài khoản tạm giữ để xác minh, không được nói với ai."}}]
-Kết quả: {{"risk_score": 90, "risk_level": "high", "scam_type": "Giả danh cơ quan chức năng", "suspicious_signs": [{{"quote": "chuyển toàn bộ tiền sang tài khoản tạm giữ", "explanation": "Cơ quan công an không yêu cầu chuyển tiền vào tài khoản tạm giữ qua tin nhắn."}}, {{"quote": "không được nói với ai", "explanation": "Yêu cầu giữ bí mật để nạn nhân không kịp hỏi người thân."}}], "advice": ["Không chuyển tiền.", "Gọi 113 hoặc đến trụ sở công an gần nhất để xác minh."]}}
+Kết quả: {{"risk_score": 90, "risk_level": "high", "scam_type": "Giả danh cơ quan chức năng", "suspicious_signs": [{{"quote": "chuyển toàn bộ tiền sang tài khoản tạm giữ", "explanation": "Cơ quan công an không yêu cầu chuyển tiền vào tài khoản tạm giữ qua tin nhắn."}}, {{"quote": "không được nói với ai", "explanation": "Yêu cầu giữ bí mật để nạn nhân không kịp hỏi người thân."}}], "advice": ["Không chuyển tiền.", "Gọi 113 hoặc đến trụ sở công an gần nhất để xác minh."], "suggested_questions": []}}
 
 VÍ DỤ 2
 Hội thoại: [{{"nguoi_gui": "Đối phương", "noi_dung": "Chị ơi đơn áo hôm trước em gói xong rồi, chị chuyển cọc 50k vào STK shop như lần trước nhé, mai em giao."}}, {{"nguoi_gui": "Người dùng", "noi_dung": "Ok em, chị chuyển liền."}}]
-Kết quả: {{"risk_score": 15, "risk_level": "low", "scam_type": "Chưa xác định", "suspicious_signs": [], "advice": ["Kiểm tra số tài khoản khớp với lần giao dịch trước trước khi chuyển."]}}
+Kết quả: {{"risk_score": 15, "risk_level": "low", "scam_type": "Chưa xác định", "suspicious_signs": [], "advice": ["Kiểm tra số tài khoản khớp với lần giao dịch trước trước khi chuyển."], "suggested_questions": []}}
+
+VÍ DỤ 3
+Hội thoại: [{{"nguoi_gui": "Đối phương", "noi_dung": "Mẫu túi này bên em còn 2 cái thôi chị. Shop nhận cọc 30% qua STK cá nhân của chủ shop, cọc xong em gửi hàng trong 2 ngày ạ."}}]
+Kết quả: {{"risk_score": 45, "risk_level": "medium", "scam_type": "Khác", "suspicious_signs": [{{"quote": "nhận cọc 30% qua STK cá nhân của chủ shop", "explanation": "Yêu cầu đặt cọc vào tài khoản cá nhân, chưa có thông tin để kiểm chứng shop."}}], "advice": ["Chỉ đặt cọc khi đã kiểm chứng được shop qua trang bán hàng chính thức hoặc đánh giá của người mua trước."], "suggested_questions": ["Shop có fanpage hay trang Shopee chính thức không em, chị xem đánh giá trước nhé?", "Chị nhận hàng kiểm tra rồi mới trả tiền (COD) được không em?", "Tài khoản cá nhân đó đứng tên ai vậy em, có phải chủ shop không?"]}}
 """
 
 

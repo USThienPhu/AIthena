@@ -27,6 +27,10 @@ RETRY_CUTOFF_S = 6.0
 _now = time.monotonic
 RETRY_SUFFIX = "\n\nChỉ trả về đúng một object JSON theo schema, không kèm giải thích."
 FENCE_RE = re.compile(r"```(?:json)?", re.IGNORECASE)
+MAX_SUGGESTED_QUESTIONS = 3
+MAX_QUESTION_CHARS = 300
+# Câu gợi ý được người dùng gửi đi nguyên văn, nên loại câu có link hoặc thẻ dữ liệu (dấu hiệu bị thao túng).
+URL_RE = re.compile(r"https?://|www\.|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|vn|xyz|top|vip|cc|tk|ml|ga|cf|info|io|me|app|link|site|online|shop)\b", re.IGNORECASE)
 
 
 def repair_json(raw: str) -> AnalyzeResponse:
@@ -41,14 +45,36 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def clean_questions(questions: list[str]) -> list[str]:
+    kept, seen = [], set()
+    for raw in questions:
+        text = re.sub(r"\s+", " ", prompt_builder.INVISIBLE_RE.sub("", raw)).strip()
+        if not text or len(text) > MAX_QUESTION_CHARS or URL_RE.search(text) or prompt_builder.TAG_RE.search(text):
+            continue
+        key = text.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(text)
+        if len(kept) == MAX_SUGGESTED_QUESTIONS:
+            break
+    return kept
+
+
 def postprocess(resp: AnalyzeResponse, texts: list[str], model_id: str) -> AnalyzeResult:
     corpus = [_normalize(t) for t in texts]
     signs = [
         s for s in resp.suspicious_signs if _normalize(s.quote) and any(_normalize(s.quote) in c for c in corpus)
     ]
     scam_type = resp.scam_type if resp.scam_type in SCAM_TYPES else "Khác"
-    base = resp.model_dump(exclude={"suspicious_signs", "scam_type"})
-    return AnalyzeResult(**base, suspicious_signs=signs, scam_type=scam_type, model_id=model_id)
+    base = resp.model_dump(exclude={"suspicious_signs", "scam_type", "suggested_questions"})
+    return AnalyzeResult(
+        **base,
+        suspicious_signs=signs,
+        scam_type=scam_type,
+        suggested_questions=clean_questions(resp.suggested_questions),
+        model_id=model_id,
+    )
 
 
 @app.get("/health")

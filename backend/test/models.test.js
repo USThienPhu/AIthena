@@ -203,7 +203,7 @@ describe('Mongoose models & indexes (W3-1.1)', () => {
     );
   });
 
-  test('ScamCheck lưu đầy đủ trường (bao gồm analysisSource) và kiểm tra biên điểm 0..100', async () => {
+  test('ScamCheck lưu đầy đủ trường (bao gồm analysisSource, suggestedQuestions) và kiểm tra biên điểm 0..100', async () => {
     const requesterId = new mongoose.Types.ObjectId();
     const targetUserId = new mongoose.Types.ObjectId();
 
@@ -216,19 +216,27 @@ describe('Mongoose models & indexes (W3-1.1)', () => {
       riskLevel: 'medium',
       suspiciousSigns: [{ quote: 'Ứng trước tiền đơn hàng', explanation: 'Dấu hiệu việc làm CTV yêu cầu nạp tiền' }],
       advice: ['Không chuyển tiền trước khi xác minh.'],
-      clarificationQuestions: [
-        {
-          questionCode: 'deposit_for_job',
-          questionText: 'Bạn có phải nạp/chuyển tiền trước để được nhận việc hoặc rút tiền công?',
-        },
-      ],
+      suggestedQuestions: ['Chị cho em xin tên công ty và số hotline để em gọi xác nhận nhé?'],
     });
 
     assert.equal(check.scamType, 'Chưa xác định');
     assert.equal(check.analysisSource, 'llm');
     assert.equal(check.userFeedback, null);
-    assert.equal(check.clarificationQuestions[0].answer, null);
-    assert.equal(check.clarificationQuestions[0].scoreDelta, 0);
+    assert.deepEqual(check.toObject().suggestedQuestions, [
+      'Chị cho em xin tên công ty và số hotline để em gọi xác nhận nhé?',
+    ]);
+    assert.equal(check.toObject().clarificationQuestions, undefined);
+    assert.equal(check.toObject().scoreChangeReason, undefined);
+
+    const empty = await ScamCheck.create({
+      requesterId,
+      targetUserId,
+      conversationId: 'c0',
+      initialScore: 10,
+      finalScore: 10,
+      riskLevel: 'low',
+    });
+    assert.deepEqual(empty.toObject().suggestedQuestions, []);
 
     await assert.rejects(
       () =>

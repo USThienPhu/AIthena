@@ -22,7 +22,7 @@ flowchart LR
         UC01["UC-01: Đăng ký / Đăng nhập"]
         UC02["UC-02: Chat 1-1 & Gửi ảnh QR"]
         UC03["UC-03: Kiểm tra lừa đảo (On-demand)"]
-        UC04["UC-04: Trả lời câu hỏi làm rõ (30-69đ)"]
+        UC04["UC-04: Hỏi kiểm chứng đối phương theo gợi ý AI (30-69đ)"]
         UC05["UC-05: Báo cáo tài khoản & bằng chứng"]
         UC06["UC-06: Chặn / Bỏ chặn người dùng"]
         UC07["UC-07: Xem cảnh báo tự động"]
@@ -56,7 +56,7 @@ flowchart LR
 | **UC-01** | Đăng ký & Đăng nhập | User, Admin | P0 (Bắt buộc) | Tạo tài khoản mới hoặc đăng nhập nhận JWT token để vào hệ thống chat. |
 | **UC-02** | Chat 1-1 & Gửi ảnh QR | User, Peer | P0 (Bắt buộc) | Gửi/nhận tin nhắn văn bản và ảnh theo thời gian thực qua Socket.IO; tự động giải mã VietQR khi gửi ảnh. |
 | **UC-03** | Kiểm tra lừa đảo (On-demand) | User, AWS LLM | P0 (Bắt buộc) | Người dùng bấm nút kiểm tra, xác nhận quyền riêng tư; hệ thống tiền xử lý Link/QR/Blacklist, gọi AI trên AWS Bedrock và hợp nhất với điểm Heuristic. |
-| **UC-04** | Trả lời câu hỏi làm rõ | User | P0 (Bắt buộc) | Khi điểm rủi ro từ 30–69, hiển thị tối đa 3 câu hỏi Có/Không/Không chắc để cập nhật điểm theo bảng trọng số. |
+| **UC-04** | Hỏi kiểm chứng đối phương theo gợi ý AI | User | P0 (Bắt buộc) | Khi điểm rủi ro từ 30–69, AI gợi ý 1–3 câu hỏi theo ngữ cảnh để người dùng nhắn cho đối phương; sau khi đối phương trả lời, người dùng kiểm tra lại để AI phân tích lại toàn bộ hội thoại. |
 | **UC-05** | Báo cáo tài khoản | User | P0 (Bắt buộc) | Gửi báo cáo kèm lý do và tin nhắn bằng chứng; hệ thống tự động cộng số lần báo cáo và cập nhật Blacklist. |
 | **UC-06** | Chặn / Bỏ chặn người dùng | User | P0 (Bắt buộc) | Ngăn chặn đối phương gửi tin nhắn mới tới mình qua Socket.IO. |
 | **UC-07** | Cảnh báo tự động | User | P1 (Quan trọng) | Hiển thị nhãn cảnh báo khi đối phương có nhiều báo cáo hoặc tin nhắn chứa Link/QR nằm trong Blacklist. |
@@ -88,18 +88,19 @@ flowchart LR
   5. Backend đóng gói thành Text Payload (bọc tin nhắn chống Prompt Injection) và gọi `POST <AWS_LLM_URL>/analyze`.
   6. Backend nhận JSON từ AWS LLM, lưu vào `scam_checks` và trả về Frontend:
      - **Điểm < 30:** Hiển thị thẻ xanh "Chưa phát hiện dấu hiệu lừa đảo".
-     - **Điểm 30 – 69:** Chuyển sang **UC-04** (hiện tối đa 3 câu hỏi làm rõ).
+     - **Điểm 30 – 69:** Chuyển sang **UC-04** (hiện 1–3 câu hỏi kiểm chứng do AI gợi ý).
      - **Điểm >= 70 (hoặc trúng Blacklist):** Hiển thị cảnh báo đỏ, trích dẫn câu nghi ngờ, lời khuyên, kèm nút **"Chặn & Báo cáo ngay"** và nút **"Tôi đã kiểm tra và vẫn muốn tiếp tục"** (có đếm ngược ngắn).
 - **Luồng ngoại lệ:** Nếu AWS LLM timeout hoặc lỗi kết nối, hệ thống trả về kết quả đánh giá sơ bộ dựa trên Heuristic Link/Blacklist và thông báo AI tạm thời gián đoạn.
 
-### UC-04: Trả lời câu hỏi làm rõ (Vùng 30 – 69 điểm)
-- **Tiền điều kiện:** Kết quả `initialScore` từ UC-03 nằm trong khoảng `30..69`.
+### UC-04: Hỏi kiểm chứng đối phương theo gợi ý của AI (Vùng 30 – 69 điểm)
+- **Tiền điều kiện:** Kết quả từ UC-03 có `riskLevel === 'medium'` (điểm `30..69`) và AI trả về ít nhất 1 câu trong `suggestedQuestions`.
 - **Luồng chính:**
-  1. Hệ thống hiển thị lần lượt hoặc danh sách tối đa 3 câu hỏi kiểm chứng được (VD: *"Họ có tự xưng công ty nhưng yêu cầu chuyển vào tài khoản cá nhân?"*).
-  2. Người dùng chọn `Có` / `Không` / `Không chắc` cho từng câu.
-  3. Frontend gửi các câu trả lời về `POST /api/scam-check/:id/clarify`.
-  4. Backend cộng/trừ điểm theo bảng trọng số cố định, lưu `finalScore` và lý do thay đổi điểm (VD: *"Điểm tăng từ 52 lên 77 vì đối phương yêu cầu chuyển vào tài khoản cá nhân"*).
-  5. Giao diện cập nhật lại kết luận cuối cùng; nếu vẫn ở mức 30–69, gợi ý hành động xác minh ngoài cuộc chat (gọi số tổng đài/người quen đã lưu).
+  1. Hệ thống hiển thị khối **"Gợi ý câu hỏi kiểm chứng đối phương"** gồm 1–3 câu hỏi tự nhiên do AI sinh theo ngữ cảnh hội thoại (VD: *"Sao phí làm thẻ không chuyển vào tài khoản công ty mà lại vào tài khoản cá nhân vậy em?"*).
+  2. Người dùng bấm **"Điền vào ô chat"** trên một câu: hộp thoại kết quả đóng, câu hỏi được điền vào ô nhập tin nhắn và ô nhập được focus. (Hoặc bấm nút **Sao chép**.)
+  3. Người dùng sửa nhẹ nếu cần rồi tự gửi tin cho đối phương. Hệ thống không tự gửi.
+  4. Đối phương trả lời trong cuộc trò chuyện.
+  5. Người dùng bấm **"Kiểm tra lừa đảo"** lại và xác nhận quyền riêng tư (quay lại UC-03). Backend đọc lại các tin nhắn mới nhất (gồm ngữ cảnh cũ, câu hỏi kiểm chứng và câu trả lời) và gửi cho LLM phân tích lại từ đầu, tạo một lượt kiểm tra mới.
+- **Luồng ngoại lệ:** AI lỗi hoặc không trả về câu hỏi → không hiện khối gợi ý; người dùng vẫn xem dấu hiệu và lời khuyên, có thể tự xác minh qua kênh chính thức. Cuộc trò chuyện bị chặn → chỉ còn nút Sao chép.
 
 ### UC-05: Báo cáo tài khoản & Cập nhật Blacklist
 - **Luồng chính:**
