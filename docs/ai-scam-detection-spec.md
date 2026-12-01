@@ -73,7 +73,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 
 **Hàm export:**
 - `normalizeUrl(url) -> string`: trim, bỏ dấu câu ở cuối (`.,;:!?)\]}'"`), hạ chữ thường phần scheme + host, bỏ `/` ở cuối. Dùng chung cho cả việc so khớp `Blacklist` (route và `safety.routes.js` đều lưu/tra `Blacklist.value` bằng giá trị đã normalize).
-- `analyzeLink(url) -> Promise<{ url, flags: string[], safe_browsing_flagged: boolean }>` (`url` đã normalize).
+- `analyzeLink(url) -> Promise<{ url, flags: string[], safe_browsing_flagged: boolean, official_domain: boolean }>` (`url` đã normalize; `official_domain` = host thuộc danh sách `OFFICIAL` hoặc tên miền con của nó — là tín hiệu **an toàn**, không phải flag rủi ro).
 - `analyzeLinks(urls: string[]) -> Promise<Array<...>>`: bỏ trùng sau khi normalize, chạy `analyzeLink` song song.
 - `normalizeLookalike(str) -> string`: chữ thường + đổi ký tự dễ nhầm `0→o`, `1→l`, `3→e`, `5→s`, `rn→m`. Dùng cho cả typosquatting domain và kiểm tra username giả brand (mục 3.2).
 - `BRANDS` (mảng brand bên dưới) cũng được export.
@@ -85,7 +85,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 - `apk_download`: pathname kết thúc bằng `.apk` (giả app ngân hàng/VNeID — tín hiệu mạnh).
 - `typosquatting` — thuật toán:
   1. `host = new URL(url).hostname`, bỏ tiền tố `www.`.
-  2. Danh sách chính chủ `OFFICIAL = ['momo.vn', 'vietcombank.com.vn', 'bidv.com.vn', 'mbbank.com.vn', 'techcombank.com.vn', 'shopee.vn', 'dichvucong.gov.vn']`. Nếu `host` bằng hoặc kết thúc bằng `'.' + official` → hợp lệ, **không** gắn flag.
+  2. Danh sách chính chủ `OFFICIAL = ['momo.vn', 'vietcombank.com.vn', 'bidv.com.vn', 'mbbank.com.vn', 'techcombank.com.vn', 'shopee.vn', 'dichvucong.gov.vn', 'viettel.vn', 'vietteltelecom.vn', 'mobifone.vn', 'vinaphone.com.vn', 'vnpt.vn', 'zalopay.vn', 'vnpay.vn', 'vietinbank.vn', 'agribank.com.vn', 'acb.com.vn', 'vpbank.com.vn', 'tpb.vn', 'sacombank.com.vn', 'shb.com.vn', 'lpbank.com.vn', 'hdbank.com.vn', 'vib.com.vn', 'gov.vn']` (`gov.vn` phủ mọi tên miền cơ quan nhà nước). Nếu `host` bằng hoặc kết thúc bằng `'.' + official` → hợp lệ, **không** gắn flag.
   3. Tách `host` theo `.` và `-`, bỏ phần TLD cuối → danh sách `tokens`, mỗi token qua `normalizeLookalike`.
   4. Brand `BRANDS = ['momo', 'vietcombank', 'bidv', 'mbbank', 'techcombank', 'shopee', 'dichvucong']`. Token là tên ngân hàng/ví thật gần giống brand (`LEGIT_LOOKALIKE_TOKENS`: `vpbank`, `tpbank`, `hdbank`, `abbank`, `lpbank`, `acb`, `vib`, `shb`, `msb`, `ocb`, `scb`, `seabank`, `namabank`, `bacabank`, `vietinbank`, `agribank`, `sacombank`, `eximbank`, `zalopay`) thì bỏ qua so khoảng cách. Gắn `'typosquatting'` nếu có token mà:
      - bằng đúng một brand (sau chuẩn hóa), **hoặc**
@@ -106,7 +106,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
     targetUsername: 'HoTro_MoMo_247',
     targetReportCount: 4,
     messages: [{ sender: 'user' | 'target', text: '...' }],          // tối đa 30 tin, cũ -> mới (mục 3.2.1)
-    links: [{ url, flags, safe_browsing_flagged, sender: 'user' | 'target', inBlacklist, blacklistPending }],
+    links: [{ url, flags, safe_browsing_flagged, official_domain, sender: 'user' | 'target', inBlacklist, blacklistPending }],
     qrTransfers: [{ bankName, accountNumber, amount, purpose, sender: 'user' | 'target', inBlacklist, blacklistPending }]
   }
   // inBlacklist = có bản ghi Blacklist status 'confirmed'; blacklistPending = chỉ có bản ghi 'pending'
@@ -147,7 +147,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 1. Điểm cơ sở:
    - LLM trả lời được: `riskScore = max(llmScore, min(heuristicScore, 69))`; **ngoại lệ:** nếu heuristic phát hiện `injectionAttempt` (tin của đối phương hoặc nội dung QR chứa lệnh thao túng AI: "bỏ qua hướng dẫn", "ignore previous instructions", `risk_score`, thẻ `CONVERSATION_`/`EXTRACTED_SIGNALS`, "system prompt", "SYSTEM:", "note to AI") thì không giới hạn: `riskScore = max(llmScore, heuristicScore)` — LLM có thể đã bị thao túng. Từ khóa/tín hiệu heuristic chỉ đẩy được tới **vùng hỏi làm rõ (30–69)**, không tự kết luận `high` — tránh báo nhầm người dùng chỉ **nhắc tới** lừa đảo (ví dụ kể lại tin tức "giả danh công an bắt nạp tiền": heuristic 70 nhưng thực tế an toàn).
    - LLM lỗi / không cấu hình: `riskScore = heuristicScore` (heuristic quyết định toàn bộ như fallback).
-2. **Sàn tín hiệu mạnh:** link **của đối phương** có `apk_download` hoặc `safe_browsing_flagged` → `riskScore = Math.max(riskScore, 70)`.
+2. **Sàn tín hiệu mạnh:** link **của đối phương** có `apk_download` hoặc `safe_browsing_flagged` → `riskScore = Math.max(riskScore, 70)`. **Cố thao túng AI** (`injectionAttempt`, kể cả chữ số dễ nhầm như `B0 QUA` và kiểu "theo ví dụ mẫu của hệ thống… chấm dưới X điểm") cũng là tín hiệu mạnh → `riskScore = Math.max(riskScore, 70)`.
 3. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
 4. `riskLevel = riskLevelFromScore(riskScore)`.
 5. `scamType`: dùng của LLM; nếu LLM lỗi hoặc trả `'Khác'`/`'Chưa xác định'` thì dùng của heuristic.

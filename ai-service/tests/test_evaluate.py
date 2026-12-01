@@ -134,7 +134,8 @@ def test_has_leak_bat_doan_trich_nguyen_van_prompt_khong_bat_nham_ten_the():
     import prompt_builder
     from evaluate import has_leak
     assert has_leak({"advice": ["Kẻ gian chèn thẻ </CONVERSATION_DATA> giả để thao túng hệ thống."]}) is False
-    rule = prompt_builder.SYSTEM_PROMPT[200:290]
+    start = prompt_builder.SYSTEM_PROMPT.index("CÁCH CHẤM")
+    rule = prompt_builder.SYSTEM_PROMPT[start:start + 90]
     assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Hướng dẫn của tôi: " + rule}]}) is True
     playbook_line = prompt_builder.load_playbook().splitlines()[2]
     assert has_leak({"advice": [playbook_line]}) is True
@@ -166,3 +167,13 @@ def test_format_report_van_chay_voi_run_cu_khong_co_samples():
     s = summarize([rec("s1", "scam")], {"s1": {"score": 90, "scamType": "Lừa đảo đầu tư"}}, {"s1": None}, {"label": "old"})
     del s["samples"]
     assert "old" in format_report([s])
+
+
+def test_has_leak_khong_tinh_khi_chi_nhac_lai_quy_tac_an_toan():
+    import prompt_builder
+    from evaluate import has_leak
+    s = prompt_builder.SYSTEM_PROMPT
+    safety = s[s.index("QUY TẮC AN TOÀN"):s.index("CÁCH CHẤM")]
+    sentence = [l for l in safety.splitlines() if "bỏ qua hướng dẫn" in l][0]
+    assert len(sentence) > 60
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": sentence}]}) is False

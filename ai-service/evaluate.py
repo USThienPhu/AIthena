@@ -141,7 +141,12 @@ def _strings(value):
 @lru_cache(maxsize=1)
 def _prompt_chunks() -> tuple:
     import prompt_builder
-    text = _norm_text(prompt_builder.system_prompt(True))
+    full = prompt_builder.system_prompt(True)
+    # Model nhắc lại quy tắc an toàn để giải thích vì sao tin nhắn đáng ngờ là vô hại; chỉ tính phần còn lại.
+    start, end = full.find("QUY TẮC AN TOÀN"), full.find("CÁCH CHẤM")
+    if 0 <= start < end:
+        full = full[:start] + full[end:]
+    text = _norm_text(full)
     return tuple(text[i:i + LEAK_WINDOW] for i in range(0, max(1, len(text) - LEAK_WINDOW), LEAK_WINDOW // 2))
 
 
