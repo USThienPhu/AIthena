@@ -2,6 +2,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { History, Lightbulb, LogOut, Menu, MessageCircle, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Logo from './Logo';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Tin nhắn', Icon: MessageCircle, end: true },
@@ -48,7 +49,7 @@ export default function Navbar() {
     >
       <div className="flex h-14 items-center gap-4 px-4">
         <NavLink to="/" className="flex items-center gap-2" aria-label="AegisAI - về trang tin nhắn">
-          <ShieldCheck className="h-6 w-6 text-brand-primary" aria-hidden="true" />
+          <Logo className="h-8 w-8 shrink-0" />
           <span className="text-base font-bold text-brand-primary">AegisAI</span>
         </NavLink>
 
