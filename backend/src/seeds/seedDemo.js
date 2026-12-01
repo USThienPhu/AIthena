@@ -6,7 +6,8 @@
 //   npm run seed -- --yes       Bắt buộc khi MONGODB_URI trỏ tới database không phải local (ví dụ Atlas production).
 //
 // Chạy lại nhiều lần không lỗi (idempotent):
-//   - Tài khoản demo được upsert theo usernameLower: giữ nguyên _id, đặt lại mật khẩu 123456, role, reportCount, isFlagged.
+//   - Tài khoản demo được upsert theo usernameLower: giữ nguyên _id, đặt lại email <username>@example.com,
+//     mật khẩu 123456, role, reportCount, isFlagged. Đăng nhập bằng email + mật khẩu, không cần OTP.
 //   - Mục Blacklist mẫu được upsert theo { type, value } (kể cả trạng thái, nên mục "pending" luôn quay về "pending").
 //   - Các hội thoại mẫu được xóa rồi tạo lại.
 //   - Chặn, báo cáo và lịch sử kiểm tra lừa đảo GIỮA CÁC TÀI KHOẢN DEMO với nhau bị xóa, để TC-01..TC-06 chạy lại từ đầu.
@@ -26,6 +27,10 @@ const ScamCheck = require('../models/ScamCheck');
 const { makeConversationId } = require('../utils/conversation');
 
 const DEMO_PASSWORD = '123456';
+// Email đăng nhập của tài khoản demo: <username chữ thường>@example.com. example.com là tên miền dành riêng
+// cho ví dụ (RFC 2606), không ai nhận được thư ở đó, nên tài khoản demo được đánh dấu isDemoAccount
+// và đăng nhập không cần bước OTP (docs/auth-spec.md mục 3.3).
+const DEMO_EMAIL_DOMAIN = 'example.com';
 const BCRYPT_COST = 10; // khớp auth.routes.js
 const MAIN_USER = 'demo_user'; // tên hiển thị trong hội thoại: "Minh"
 const MESSAGE_GAP_MS = 60 * 1000; // tin nhắn mẫu cách nhau 1 phút
@@ -376,6 +381,10 @@ function lowerOf(username) {
   return username.trim().toLowerCase();
 }
 
+function demoEmailOf(username) {
+  return `${lowerOf(username)}@${DEMO_EMAIL_DOMAIN}`;
+}
+
 // Đếm những gì sẽ bị xóa hoặc ghi đè, để xem trước bằng --dry-run.
 async function inspect() {
   const existing = await User.find({ usernameLower: { $in: DEMO_USERS.map((u) => lowerOf(u.username)) } })
@@ -411,6 +420,8 @@ async function upsertUsers() {
         $set: {
           username: demo.username,
           usernameLower: lowerOf(demo.username),
+          email: demoEmailOf(demo.username),
+          isDemoAccount: true,
           passwordHash,
           role: demo.role,
           reportCount: demo.reportCount,
@@ -504,7 +515,9 @@ async function seedDemo({ now = new Date() } = {}) {
 const LEVEL_LABELS = { high: 'Cao', medium: 'Trung bình', low: 'Thấp' };
 
 function printScenarios() {
-  console.log('[seed] Kịch bản demo (đăng nhập demo_user, mở chat rồi bấm "Kiểm tra lừa đảo"):');
+  console.log(
+    `[seed] Kịch bản demo (đăng nhập ${demoEmailOf(MAIN_USER)}, mở chat rồi bấm "Kiểm tra lừa đảo"):`
+  );
   for (const s of DEMO_SCENARIOS) {
     const tc = s.testCase ? ` [${s.testCase}]` : '';
     console.log(`  - ${s.username}${tc}: ${LEVEL_LABELS[s.expected.level]} ${s.expected.score} - ${s.expected.scamType}`);
@@ -541,7 +554,12 @@ async function main(argv = process.argv.slice(2)) {
     const result = await seedDemo();
     const pending = DEMO_BLACKLIST.filter((b) => b.status === 'pending').length;
     console.log('[seed] Xong:');
-    console.log(`  - ${Object.keys(result.users).length} tài khoản (mật khẩu ${DEMO_PASSWORD}): ${Object.keys(result.users).join(', ')}`);
+    console.log(
+      `  - ${Object.keys(result.users).length} tài khoản demo, đăng nhập bằng email dưới đây + mật khẩu ${DEMO_PASSWORD} (không cần OTP):`
+    );
+    for (const username of Object.keys(result.users)) {
+      console.log(`      ${demoEmailOf(username).padEnd(36)} (tên hiển thị: ${username})`);
+    }
     console.log(`  - ${result.blacklist} mục Blacklist (${result.blacklist - pending} confirmed, ${pending} pending)`);
     console.log(`  - Tin nhắn mẫu: xóa ${result.messages.removed}, tạo ${result.messages.inserted}`);
     console.log(`  - Đã xóa chặn / báo cáo / lịch sử kiểm tra giữa tài khoản demo: ${result.reset.blocks} / ${result.reset.reports} / ${result.reset.scamChecks}`);
@@ -572,5 +590,7 @@ module.exports = {
   DEMO_BLACKLIST,
   DEMO_CONVERSATIONS,
   DEMO_PASSWORD,
+  DEMO_EMAIL_DOMAIN,
+  demoEmailOf,
   MAIN_USER,
 };

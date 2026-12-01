@@ -57,24 +57,49 @@ export function AuthProvider({ children }) {
     };
   }, [logout]);
 
+  // Bước 1 đăng nhập. Server trả 202 { otpRequired, email, expiresInSeconds, resendAfterSeconds } khi cần nhập mã OTP,
+  // hoặc 200 { token, user } với tài khoản demo. Trả về dữ liệu chờ OTP, hoặc null nếu đã đăng nhập xong.
   const login = useCallback(
-    async (username, password) => {
-      const { data } = await axiosInstance.post('/auth/login', { username, password });
+    async (email, password) => {
+      const { data } = await axiosInstance.post('/auth/login', { email, password });
+      if (data.token) {
+        startSession(data.token, data.user);
+        return null;
+      }
+      return data;
+    },
+    [startSession]
+  );
+
+  const verifyLogin = useCallback(
+    async (email, otp) => {
+      const { data } = await axiosInstance.post('/auth/login/verify', { email, otp });
       startSession(data.token, data.user);
       return data.user;
     },
     [startSession]
   );
 
-  const register = useCallback(
-    async (username, password) => {
-      const { data } = await axiosInstance.post('/auth/register', { username, password });
+  // Bước 1 đăng ký: server gửi mã OTP tới email, trả dữ liệu chờ OTP. Tài khoản chỉ được tạo ở verifyRegister.
+  const register = useCallback(async (username, email, password) => {
+    const { data } = await axiosInstance.post('/auth/register', { username, email, password });
+    return data;
+  }, []);
+
+  const verifyRegister = useCallback(
+    async (email, otp) => {
+      const { data } = await axiosInstance.post('/auth/register/verify', { email, otp });
       // Response đăng ký không có isFlagged, tài khoản mới luôn là false.
       startSession(data.token, { isFlagged: false, ...data.user });
       return data.user;
     },
     [startSession]
   );
+
+  const resendOtp = useCallback(async (email, purpose) => {
+    const { data } = await axiosInstance.post('/auth/otp/resend', { email, purpose });
+    return data;
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -83,10 +108,13 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(session.token && session.user),
       loading,
       login,
+      verifyLogin,
       register,
+      verifyRegister,
+      resendOtp,
       logout,
     }),
-    [session, loading, login, register, logout]
+    [session, loading, login, verifyLogin, register, verifyRegister, resendOtp, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

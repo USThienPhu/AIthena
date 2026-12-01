@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,16 +8,23 @@ import { mockApi } from '../test/mockApi';
 import { ADMIN, USER, seedSession } from '../test/renderApp';
 
 function Probe() {
-  const { user, token, loading, isAuthenticated, login, register, logout } = useAuth();
-  const run = (fn) => () => fn().catch(() => {});
+  const { user, token, loading, isAuthenticated, login, verifyLogin, register, verifyRegister, logout } = useAuth();
+  const [result, setResult] = useState('none');
+  const run = (fn) => () =>
+    fn()
+      .then((value) => setResult(JSON.stringify(value)))
+      .catch(() => setResult('error'));
   return (
     <div>
       <p data-testid="loading">{String(loading)}</p>
       <p data-testid="auth">{String(isAuthenticated)}</p>
       <p data-testid="user">{user ? `${user.username}|${user.role}|${user.isFlagged}` : 'none'}</p>
       <p data-testid="token">{token ?? 'none'}</p>
-      <button onClick={run(() => login('demo_user', 'password123'))}>login</button>
-      <button onClick={run(() => register('moi_dung', 'password123'))}>register</button>
+      <p data-testid="result">{result}</p>
+      <button onClick={run(() => login('demo_user@example.com', 'password123'))}>login</button>
+      <button onClick={run(() => verifyLogin('a@test.vn', '123456'))}>verify-login</button>
+      <button onClick={run(() => register('moi_dung', 'moi@test.vn', 'password123'))}>register</button>
+      <button onClick={run(() => verifyRegister('moi@test.vn', '123456'))}>verify-register</button>
       <button onClick={() => logout()}>logout</button>
       <button onClick={run(() => axiosInstance.get('/users'))}>call-api</button>
     </div>
@@ -92,35 +100,63 @@ describe('AuthContext', () => {
     expect(stored()).toEqual({ token: null, user: null });
   });
 
-  it('login thành công: lưu token và user vào state và localStorage', async () => {
-    mockApi({
-      'POST /auth/login': () => ({ data: { token: 'jwt-moi', user: ADMIN } }),
-    });
+  const OTP_PENDING = { otpRequired: true, email: 'a@test.vn', expiresInSeconds: 300, resendAfterSeconds: 60 };
+
+  it('login cần OTP (202): chưa đăng nhập, trả dữ liệu chờ mã', async () => {
+    const calls = mockApi({ 'POST /auth/login': () => ({ status: 202, data: OTP_PENDING }) });
     renderProbe();
 
     await userEvent.click(screen.getByText('login'));
 
+    await waitFor(() => expect(screen.getByTestId('result')).toHaveTextContent('"otpRequired":true'));
+    expect(calls[0].body).toEqual({ email: 'demo_user@example.com', password: 'password123' });
+    expect(screen.getByTestId('auth')).toHaveTextContent('false');
+    expect(stored()).toEqual({ token: null, user: null });
+  });
+
+  it('verifyLogin đúng mã: lưu token và user vào state và localStorage', async () => {
+    const calls = mockApi({
+      'POST /auth/login/verify': () => ({ data: { token: 'jwt-moi', user: ADMIN } }),
+    });
+    renderProbe();
+
+    await userEvent.click(screen.getByText('verify-login'));
+
     await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('true'));
+    expect(calls[0].body).toEqual({ email: 'a@test.vn', otp: '123456' });
     expect(screen.getByTestId('token')).toHaveTextContent('jwt-moi');
     expect(screen.getByTestId('user')).toHaveTextContent('admin|admin|false');
     expect(stored()).toEqual({ token: 'jwt-moi', user: ADMIN });
   });
 
+  it('login tài khoản demo (200 có token): đăng nhập luôn, trả null', async () => {
+    mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-demo', user: USER } }) });
+    renderProbe();
+
+    await userEvent.click(screen.getByText('login'));
+
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('true'));
+    expect(screen.getByTestId('result')).toHaveTextContent('null');
+    expect(stored()).toEqual({ token: 'jwt-demo', user: USER });
+  });
+
   it('login thất bại: không lưu gì và lỗi được ném ra để form hiển thị', async () => {
     mockApi({
-      'POST /auth/login': () => ({ status: 401, data: { message: 'Sai tên đăng nhập hoặc mật khẩu.' } }),
+      'POST /auth/login': () => ({ status: 401, data: { message: 'Sai email hoặc mật khẩu.' } }),
     });
     renderProbe();
 
     await userEvent.click(screen.getByText('login'));
 
+    await waitFor(() => expect(screen.getByTestId('result')).toHaveTextContent('error'));
     expect(screen.getByTestId('auth')).toHaveTextContent('false');
     expect(stored()).toEqual({ token: null, user: null });
   });
 
-  it('register thành công: đăng nhập luôn và isFlagged mặc định false', async () => {
-    mockApi({
-      'POST /auth/register': () => ({
+  it('register chỉ gửi mã, chưa đăng nhập; verifyRegister mới đăng nhập với isFlagged mặc định false', async () => {
+    const calls = mockApi({
+      'POST /auth/register': () => ({ status: 202, data: { ...OTP_PENDING, email: 'moi@test.vn' } }),
+      'POST /auth/register/verify': () => ({
         status: 201,
         data: { token: 'jwt-dang-ky', user: { id: 'u9', username: 'moi_dung', role: 'user' } },
       }),
@@ -128,10 +164,28 @@ describe('AuthContext', () => {
     renderProbe();
 
     await userEvent.click(screen.getByText('register'));
+    await waitFor(() => expect(screen.getByTestId('result')).toHaveTextContent('"email":"moi@test.vn"'));
+    expect(calls[0].body).toEqual({ username: 'moi_dung', email: 'moi@test.vn', password: 'password123' });
+    expect(screen.getByTestId('auth')).toHaveTextContent('false');
+
+    await userEvent.click(screen.getByText('verify-register'));
 
     await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('true'));
+    expect(calls[1].body).toEqual({ email: 'moi@test.vn', otp: '123456' });
     expect(screen.getByTestId('user')).toHaveTextContent('moi_dung|user|false');
     expect(stored().token).toBe('jwt-dang-ky');
+  });
+
+  it('nhập sai mã OTP (400) không làm đăng xuất phiên khác', async () => {
+    mockApi({
+      'POST /auth/login/verify': () => ({ status: 400, data: { message: 'Mã xác nhận không đúng.', code: 'OTP_INVALID' } }),
+    });
+    renderProbe();
+
+    await userEvent.click(screen.getByText('verify-login'));
+
+    await waitFor(() => expect(screen.getByTestId('result')).toHaveTextContent('error'));
+    expect(screen.getByTestId('auth')).toHaveTextContent('false');
   });
 
   it('logout xóa state và localStorage', async () => {

@@ -66,6 +66,13 @@ TRUST_PROXY=0            # số lớp proxy trước backend (production sau Clo
 AWS_LLM_API_URL=http://localhost:8000/analyze   # ai-service chạy chung EC2 với backend
 AWS_LLM_API_KEY=internal_shared_secret_key
 GOOGLE_SAFE_BROWSING_KEY=optional_api_key_here
+# Email OTP qua Brevo SMTP relay (docs/auth-spec.md mục 5). Thiếu SMTP_USER/SMTP_PASS thì in mã OTP ra console.
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=xxxxxx@smtp-brevo.com
+SMTP_PASS=xsmtpsib-...
+MAIL_FROM_EMAIL=no-reply@your-domain.vn
+MAIL_FROM_NAME=AegisAI
 ```
 
 ### `client/.env`

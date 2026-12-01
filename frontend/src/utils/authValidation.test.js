@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   validateConfirmPassword,
+  validateEmail,
   validateLoginPassword,
-  validateLoginUsername,
+  validateOtp,
   validateRegisterPassword,
   validateRegisterUsername,
 } from './authValidation';
@@ -13,11 +14,37 @@ describe('validateRegisterUsername', () => {
   });
 
   it('báo lỗi khi để trống', () => {
-    expect(validateRegisterUsername('   ')).toBe('Vui lòng nhập tên đăng nhập.');
+    expect(validateRegisterUsername('   ')).toBe('Vui lòng nhập tên người dùng.');
   });
 
   it.each(['ab', 'a'.repeat(31), 'có dấu', 'có khoảng trắng', 'ký-tự!'])('từ chối "%s"', (value) => {
-    expect(validateRegisterUsername(value)).toMatch(/^Tên đăng nhập gồm 3 đến 30 ký tự/);
+    expect(validateRegisterUsername(value)).toMatch(/^Tên người dùng gồm 3 đến 30 ký tự/);
+  });
+});
+
+describe('validateEmail', () => {
+  it.each(['a@gmail.com', ' Nguyen.Van.A@Gmail.com ', 'ten+demo@thaithienphu.id.vn'])('chấp nhận "%s"', (value) => {
+    expect(validateEmail(value)).toBe('');
+  });
+
+  it('báo lỗi khi để trống', () => {
+    expect(validateEmail('  ')).toBe('Vui lòng nhập email.');
+  });
+
+  it.each(['khong-co-a-cong', 'a@b', 'a b@gmail.com', '@gmail.com', `${'a'.repeat(250)}@t.vn`])(
+    'từ chối "%s"',
+    (value) => {
+      expect(validateEmail(value)).toBe('Email không hợp lệ, ví dụ: ten@gmail.com.');
+    }
+  );
+});
+
+describe('validateOtp', () => {
+  it('chỉ chấp nhận đúng 6 chữ số', () => {
+    expect(validateOtp('')).toBe('Vui lòng nhập mã xác nhận.');
+    expect(validateOtp('12345')).toBe('Mã xác nhận gồm 6 chữ số.');
+    expect(validateOtp('12345a')).toBe('Mã xác nhận gồm 6 chữ số.');
+    expect(validateOtp('012345')).toBe('');
   });
 });
 
@@ -47,10 +74,8 @@ describe('validateConfirmPassword', () => {
   });
 });
 
-describe('validate đăng nhập', () => {
+describe('validateLoginPassword', () => {
   it('chỉ yêu cầu không được để trống', () => {
-    expect(validateLoginUsername(' ')).toBe('Vui lòng nhập tên đăng nhập.');
-    expect(validateLoginUsername('a')).toBe('');
     expect(validateLoginPassword('')).toBe('Vui lòng nhập mật khẩu.');
     expect(validateLoginPassword('1')).toBe('');
   });

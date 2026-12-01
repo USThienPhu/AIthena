@@ -3,19 +3,31 @@ import { Link } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import getErrorMessage from '../api/getErrorMessage';
-import { validateLoginPassword, validateLoginUsername } from '../utils/authValidation';
+import { validateEmail, validateLoginPassword } from '../utils/authValidation';
 import AuthLayout from '../components/AuthLayout';
 import TextField from '../components/TextField';
 import PasswordField from '../components/PasswordField';
+import OtpVerifyForm from '../components/OtpVerifyForm';
 
+const footer = (
+  <>
+    Chưa có tài khoản?{' '}
+    <Link to="/register" className="font-semibold text-brand-primary hover:text-brand-hover">
+      Đăng ký
+    </Link>
+  </>
+);
+
+// Bước 1: email + mật khẩu. Bước 2: mã OTP gửi về email (tài khoản demo bỏ qua bước 2).
 export default function LoginPage() {
-  const { login } = useAuth();
-  const [username, setUsername] = useState('');
+  const { login, verifyLogin } = useAuth();
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const usernameRef = useRef(null);
+  const [pending, setPending] = useState(null);
+  const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
   // Đăng nhập thành công thì AuthContext có user, PublicOnlyRoute tự chuyển về trang đang mở dở hoặc "/".
@@ -24,21 +36,32 @@ export default function LoginPage() {
     if (submitting) return;
 
     const nextErrors = {
-      username: validateLoginUsername(username),
+      email: validateEmail(email),
       password: validateLoginPassword(password),
     };
     setErrors(nextErrors);
     setServerError('');
-    if (nextErrors.username) return usernameRef.current?.focus();
+    if (nextErrors.email) return emailRef.current?.focus();
     if (nextErrors.password) return passwordRef.current?.focus();
 
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
+      const otpStep = await login(email.trim(), password);
+      if (otpStep) {
+        setPending(otpStep);
+        setSubmitting(false);
+      }
     } catch (error) {
       setServerError(getErrorMessage(error, 'Đăng nhập không thành công. Vui lòng thử lại.'));
       setSubmitting(false);
     }
+  }
+
+  function handleBack() {
+    setPending(null);
+    setPassword('');
+    // Đợi form bước 1 hiện lại rồi mới focus.
+    setTimeout(() => passwordRef.current?.focus(), 0);
   }
 
   function handleChange(setter, field) {
@@ -49,19 +72,22 @@ export default function LoginPage() {
     };
   }
 
+  if (pending) {
+    return (
+      <AuthLayout title="Nhập mã đăng nhập" subtitle="Bước cuối để xác nhận đúng là bạn đang đăng nhập." footer={footer}>
+        <OtpVerifyForm
+          pending={pending}
+          purpose="login"
+          onVerify={(otp) => verifyLogin(pending.email, otp)}
+          onBack={handleBack}
+          backLabel="Quay lại"
+        />
+      </AuthLayout>
+    );
+  }
+
   return (
-    <AuthLayout
-      title="Đăng nhập"
-      subtitle="Đăng nhập để nhắn tin và kiểm tra lừa đảo bằng AI."
-      footer={
-        <>
-          Chưa có tài khoản?{' '}
-          <Link to="/register" className="font-semibold text-brand-primary hover:text-brand-hover">
-            Đăng ký
-          </Link>
-        </>
-      }
-    >
+    <AuthLayout title="Đăng nhập" subtitle="Đăng nhập để nhắn tin và kiểm tra lừa đảo bằng AI." footer={footer}>
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {serverError && (
           <div
@@ -73,13 +99,15 @@ export default function LoginPage() {
         )}
 
         <TextField
-          id="login-username"
-          label="Tên đăng nhập"
-          inputRef={usernameRef}
-          value={username}
-          onChange={handleChange(setUsername, 'username')}
-          error={errors.username}
-          autoComplete="username"
+          id="login-email"
+          label="Email"
+          type="email"
+          inputRef={emailRef}
+          value={email}
+          onChange={handleChange(setEmail, 'email')}
+          error={errors.email}
+          autoComplete="email"
+          inputMode="email"
           autoCapitalize="none"
           spellCheck={false}
         />
