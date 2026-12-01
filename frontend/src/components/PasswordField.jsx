@@ -19,7 +19,7 @@ export default function PasswordField({ id, label, ...props }) {
           onClick={() => setVisible((v) => !v)}
           aria-label={`${toggleLabel} (${label})`}
           aria-pressed={visible}
-          className="absolute right-0 top-0 flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors duration-200 hover:text-slate-900"
+          className="absolute top-0 right-0 flex h-12 w-12 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors duration-200 hover:text-brand-hover"
         >
           <Icon className="h-5 w-5" aria-hidden="true" />
         </button>

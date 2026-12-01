@@ -57,24 +57,37 @@ export function AuthProvider({ children }) {
     };
   }, [logout]);
 
+  // Đăng nhập bằng email + mật khẩu, không cần OTP.
   const login = useCallback(
-    async (username, password) => {
-      const { data } = await axiosInstance.post('/auth/login', { username, password });
+    async (email, password) => {
+      const { data } = await axiosInstance.post('/auth/login', { email, password });
       startSession(data.token, data.user);
       return data.user;
     },
     [startSession]
   );
 
-  const register = useCallback(
-    async (username, password) => {
-      const { data } = await axiosInstance.post('/auth/register', { username, password });
+  // Bước 1 đăng ký: server gửi mã OTP tới email, trả dữ liệu chờ OTP. Tài khoản chỉ được tạo ở verifyRegister.
+  const register = useCallback(async (username, email, password) => {
+    const { data } = await axiosInstance.post('/auth/register', { username, email, password });
+    return data;
+  }, []);
+
+  const verifyRegister = useCallback(
+    async (email, otp) => {
+      const { data } = await axiosInstance.post('/auth/register/verify', { email, otp });
       // Response đăng ký không có isFlagged, tài khoản mới luôn là false.
       startSession(data.token, { isFlagged: false, ...data.user });
       return data.user;
     },
     [startSession]
   );
+
+  // Gửi lại mã OTP đăng ký.
+  const resendOtp = useCallback(async (email) => {
+    const { data } = await axiosInstance.post('/auth/otp/resend', { email });
+    return data;
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -84,9 +97,11 @@ export function AuthProvider({ children }) {
       loading,
       login,
       register,
+      verifyRegister,
+      resendOtp,
       logout,
     }),
-    [session, loading, login, register, logout]
+    [session, loading, login, register, verifyRegister, resendOtp, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

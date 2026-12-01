@@ -37,7 +37,7 @@ export function AdminRoute() {
         </p>
         <Link
           to="/"
-          className="mt-6 flex min-h-11 items-center rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover"
+          className="mt-6 flex min-h-11 items-center rounded-xl btn-brand px-4 text-sm font-semibold text-white"
         >
           Về trang tin nhắn
         </Link>

@@ -23,7 +23,7 @@ export default function PrivacyConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center scrim-plum p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !loading) onCancel?.();
       }}
@@ -32,7 +32,7 @@ export default function PrivacyConfirmModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="privacy-confirm-title"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+        className="w-full max-w-md animate-dialog-in rounded-3xl border border-white/70 bg-white p-6 shadow-[0_32px_80px_-24px_rgb(31_4_19/0.55)]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -84,7 +84,7 @@ export default function PrivacyConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl btn-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
           >
             {loading ? (
               <>

@@ -37,7 +37,18 @@ after(async () => {
   await mongod.stop();
 });
 
-const register = async (username) => (await request(app).post('/api/auth/register').send({ username, password: 'password123' })).body;
+// Không gửi email thật: bắt mã OTP của bước đăng ký (docs/auth-spec.md mục 3.1).
+const mailer = require('../src/services/mailer.service');
+const sentOtps = new Map();
+mailer.sendOtpEmail = async ({ to, otp }) => {
+  sentOtps.set(to, otp);
+};
+
+const register = async (username) => {
+  const email = `${username.toLowerCase()}@test.vn`;
+  await request(app).post('/api/auth/register').send({ username, email, password: 'password123' });
+  return (await request(app).post('/api/auth/register/verify').send({ email, otp: sentOtps.get(email) })).body;
+};
 
 function open(token) {
   const socket = connect(url, { auth: { token }, transports: ['websocket'], reconnection: false });

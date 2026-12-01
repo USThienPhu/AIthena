@@ -60,7 +60,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 
 ## 2. Chuẩn bị trước E2E
 
-- [ ] Đăng nhập `demo_user` / `123456` trên `<FE_URL>`. Vào được `/` và thấy danh sách 11 tài khoản kịch bản.
+- [ ] Đăng nhập `demo_user@example.com` / `123456` trên `<FE_URL>`. Vào được `/` và thấy danh sách 11 tài khoản kịch bản.
 - [ ] Thanh điều hướng có `Tin nhắn`, `Lịch sử`, `Mẹo an toàn`, và **không** có `Quản trị` (chỉ tài khoản admin mới thấy mục này).
 - [ ] F12 → Network: request tới `<API_URL>/api/...` trả `200`. F12 → Network → WS: kết nối Socket.IO ở trạng thái `101` (WSS).
 
@@ -74,7 +74,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 
 Đăng nhập `demo_user`, mở chat với `ChuTro_AnhMinh`.
 
-- [ ] Mở thêm cửa sổ ẩn danh, đăng nhập `ChuTro_AnhMinh` / `123456`, mở chat với `demo_user`.
+- [ ] Mở thêm cửa sổ ẩn danh, đăng nhập `chutro_anhminh@example.com` / `123456`, mở chat với `demo_user`.
 - [ ] `demo_user` gửi 1 tin text. Bên `ChuTro_AnhMinh` thấy tin **ngay lập tức, không cần tải lại trang**.
 - [ ] `ChuTro_AnhMinh` trả lời. `demo_user` thấy tin ngay lập tức.
 - [ ] `demo_user` gửi ảnh VietQR **BIDV**. Ảnh hiện trong khung chat. Thẻ tóm tắt bên dưới hiển thị đúng **Tên ngân hàng** và **Số tài khoản**.
@@ -137,7 +137,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 
 ### TC-06: Admin duyệt Blacklist
 
-- [ ] Đăng xuất, đăng nhập `admin` / `123456`.
+- [ ] Đăng xuất, đăng nhập `admin@example.com` / `123456`.
 - [ ] Vào `/admin`. Trang `Quản trị` hiện ra với 2 tab.
 - [ ] Tab `Tài khoản bị báo cáo nhiều`: thấy `HoTro_MoMo_247` (4 lượt), `ChuyenGia_DauTu_X3` (3 lượt), và các tài khoản khác có báo cáo. Bấm `Bằng chứng` mở được chi tiết.
 - [ ] Tab Blacklist: thấy 4 mục, trong đó 2 mục `Chờ duyệt`.
@@ -154,7 +154,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 Chạy sau TC-03.
 
 - [ ] Cửa sổ thường: `demo_user` mở chat `TuyenDung_CTV_Online`, bấm **Chặn**. Thấy `Đã chặn người dùng này.` Nút đổi thành **Bỏ chặn**, ô nhập bị khóa và hiện `Cuộc trò chuyện này đã bị chặn.`
-- [ ] Cửa sổ ẩn danh: đăng nhập `TuyenDung_CTV_Online` / `123456`, mở chat với `demo_user`, thử gửi tin.
+- [ ] Cửa sổ ẩn danh: đăng nhập `tuyendung_ctv_online@example.com` / `123456`, mở chat với `demo_user`, thử gửi tin.
 - [ ] Ô nhập bị khóa, hoặc server trả `message_error`. Tin nhắn **không** đến được `demo_user`.
 - [ ] `demo_user` bấm **Bỏ chặn**, thấy `Đã bỏ chặn người dùng này.` Sau đó `TuyenDung_CTV_Online` gửi tin lại được.
 

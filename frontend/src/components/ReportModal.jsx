@@ -86,7 +86,7 @@ export default function ReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center scrim-plum p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) onClose?.();
       }}
@@ -95,7 +95,7 @@ export default function ReportModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="report-modal-title"
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden animate-dialog-in rounded-3xl border border-white/70 bg-white shadow-[0_32px_80px_-24px_rgb(31_4_19/0.55)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-2.5">

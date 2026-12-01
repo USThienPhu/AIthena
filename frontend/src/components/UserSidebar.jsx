@@ -45,7 +45,7 @@ export default function UserSidebar({ users, loading, error, onRetry, selectedId
     }
 
     return (
-      <ul>
+      <ul className="space-y-1 p-2">
         {filtered.map((user) => {
           const isSelected = user.id === selectedId;
           const hasUnread = unreadIds.has(user.id);
@@ -55,12 +55,20 @@ export default function UserSidebar({ users, loading, error, onRetry, selectedId
                 type="button"
                 onClick={() => onSelect(user.id)}
                 aria-current={isSelected ? 'true' : undefined}
-                className={`flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-200 hover:bg-slate-100 ${
-                  isSelected ? 'bg-brand-soft' : ''
+                className={`relative flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors duration-200 ${
+                  isSelected
+                    ? 'border-brand-border bg-white shadow-card'
+                    : 'border-transparent hover:bg-white/80'
                 }`}
               >
+                {isSelected && (
+                  <span
+                    className="absolute top-3 bottom-3 left-0 w-1 rounded-full bg-linear-to-b from-brand-primary to-accent-orange"
+                    aria-hidden="true"
+                  />
+                )}
                 <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-primary"
+                  className="avatar-brand flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                   aria-hidden="true"
                 >
                   {getInitial(user.username)}
@@ -99,8 +107,12 @@ export default function UserSidebar({ users, loading, error, onRetry, selectedId
 
   return (
     <>
-      <div className="border-b border-slate-200 p-3">
-        <h2 className="px-1 pb-2 text-base font-semibold text-slate-900">Tin nhắn</h2>
+      <div className="border-b border-brand-border/60 p-3">
+        <p className="flex items-center gap-2 px-1 text-xs font-semibold text-brand-hover">
+          <span className="bg-gradient-warm h-1 w-5 shrink-0 rounded-full" aria-hidden="true" />
+          AegisAI Chat
+        </p>
+        <h2 className="px-1 pb-2.5 text-xl font-extrabold tracking-tight text-plum-900">Tin nhắn</h2>
         <label className="relative block">
           <span className="sr-only">Tìm người dùng</span>
           <Search
@@ -112,7 +124,7 @@ export default function UserSidebar({ users, loading, error, onRetry, selectedId
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm người dùng..."
-            className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-100 pr-3 pl-9 text-base text-slate-900 placeholder:text-slate-600 sm:text-sm"
+            className="min-h-11 w-full rounded-full border border-brand-border/70 bg-white pr-3 pl-9 text-base text-slate-900 transition-[border-color,box-shadow] duration-200 placeholder:text-slate-600 focus:border-brand-primary focus:shadow-[0_0_0_4px_rgb(216_45_139/0.12)] sm:text-sm"
           />
         </label>
       </div>

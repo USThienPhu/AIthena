@@ -8,8 +8,13 @@ const axiosInstance = axios.create({
   timeout: 30000,
 });
 
-// Hai endpoint này trả 401 khi nhập sai thông tin. Đó là lỗi của form, không phải phiên hết hạn.
-const CREDENTIAL_ENDPOINTS = ['/auth/login', '/auth/register'];
+// Các endpoint của form đăng nhập / đăng ký: 401 ở đây là nhập sai thông tin, không phải phiên hết hạn.
+const CREDENTIAL_ENDPOINTS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/register/verify',
+  '/auth/otp/resend',
+];
 
 let unauthorizedHandler = null;
 
