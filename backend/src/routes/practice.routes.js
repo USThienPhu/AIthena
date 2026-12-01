@@ -3,7 +3,7 @@ const express = require('express');
 const PracticeSession = require('../models/PracticeSession');
 const { authMiddleware } = require('../middlewares/auth');
 const { practiceRateLimit } = require('../middlewares/rateLimit');
-const { getScenario, pickScenario, listPublicTopics } = require('../config/practiceScenarios');
+const { getScenario, pickScenario } = require('../config/practiceScenarios');
 const { SimulatorBotPartner, ChatError, isObjectId } = require('../services/chatPartner.interface');
 const { publicSession, buildDebrief } = require('../services/simulator.service');
 
@@ -24,18 +24,10 @@ function createPracticeRouter(deps = {}) {
   const rateLimiter = deps.rateLimiter ?? practiceRateLimit;
   const rng = deps.rng ?? Math.random;
 
-  router.get('/topics', authMiddleware, (req, res) => {
-    res.status(200).json(listPublicTopics());
-  });
-
   router.post('/sessions', authMiddleware, rateLimiter, async (req, res, next) => {
     try {
-      const { topicId } = req.body ?? {};
-      const scenario = typeof topicId === 'string' ? pickScenario(topicId, rng) : null;
-      if (!scenario) {
-        return res.status(400).json({ message: 'Bối cảnh luyện tập không hợp lệ.', code: 'INVALID_TOPIC' });
-      }
-
+      // Luôn ngẫu nhiên: người dùng không chọn kịch bản nên không biết trước đáp án.
+      const scenario = pickScenario(rng);
       const opening = scenario.script[0];
       const session = await PracticeSession.create({
         userId: req.user.id,

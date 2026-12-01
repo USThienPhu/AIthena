@@ -167,9 +167,8 @@ describe('simulator.service: dữ liệu công khai và tổng kết', () => {
 
   test('publicSession không lộ đáp án', () => {
     const view = publicSession(session, scenario);
-    assert.deepEqual(Object.keys(view).sort(), ['botName', 'id', 'maxTurns', 'messages', 'status', 'topic', 'turnsCount']);
+    assert.deepEqual(Object.keys(view).sort(), ['botName', 'id', 'maxTurns', 'messages', 'status', 'turnsCount']);
     assert.equal(view.botName, scenario.botName);
-    assert.deepEqual(view.topic, { id: 'authority', title: 'Cơ quan chức năng liên hệ' });
     assert.equal(view.maxTurns, 10);
     const json = JSON.stringify(view);
     assert.doesNotMatch(json, /signalIds|actualLabel|scenarioId|authority_police_transfer|"source"/);

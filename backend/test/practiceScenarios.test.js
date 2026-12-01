@@ -6,9 +6,7 @@ const {
   TOPICS,
   SCENARIOS,
   getScenario,
-  getTopic,
   pickScenario,
-  listPublicTopics,
 } = require('../src/config/practiceScenarios');
 
 const EXPECTED_IDS = [
@@ -109,50 +107,31 @@ describe('practiceScenarios: dữ liệu', () => {
     assert.ok(Object.isFrozen(SCENARIOS[0]));
   });
 
-  test('getScenario và getTopic', () => {
+  test('getScenario', () => {
     assert.equal(getScenario('authority_police_transfer').label, 'scam');
     assert.equal(getScenario('khong-co'), undefined);
-    assert.equal(getTopic('earning').id, 'earning');
-    assert.equal(getTopic('random'), undefined);
   });
 });
 
-describe('practiceScenarios: pickScenario', () => {
-  test('chọn nhãn theo số đầu (< 0.5 là scam) rồi chọn kịch bản trong nhóm', () => {
-    assert.equal(pickScenario('authority', seq([0.1, 0])).id, 'authority_police_transfer');
-    assert.equal(pickScenario('authority', seq([0.9, 0])).id, 'authority_ward_residence');
+describe('practiceScenarios: pickScenario (luôn ngẫu nhiên)', () => {
+  test('số thứ nhất chọn nhóm, số thứ hai chọn nhãn (< 0.5 là scam), số thứ ba chọn kịch bản', () => {
+    assert.equal(pickScenario(seq([0.1, 0.1, 0])).id, 'authority_police_transfer');
+    assert.equal(pickScenario(seq([0.1, 0.9, 0])).id, 'authority_ward_residence');
+    assert.equal(pickScenario(seq([0.3, 0.1, 0.9])).id, 'earning_invest_vip');
+    assert.equal(pickScenario(seq([0.99, 0.9, 0.999])).id, 'acquaintance_landlord_rent');
   });
 
-  test('"random" chọn bối cảnh trước, rồi nhãn, rồi kịch bản', () => {
-    const picked = pickScenario('random', seq([0, 0.9, 0]));
-    assert.equal(picked.topicId, 'authority');
-    assert.equal(picked.label, 'safe');
+  test('không chọn vượt phạm vi khi rng trả đúng 1', () => {
+    const picked = pickScenario(seq([1, 1, 1]));
+    assert.ok(picked);
+    assert.equal(picked.topicId, 'acquaintance');
   });
 
-  test('không chọn vượt phạm vi khi rng trả gần 1', () => {
-    const picked = pickScenario('acquaintance', seq([0.9, 0.999]));
-    assert.equal(picked.label, 'safe');
-    assert.equal(picked.id, 'acquaintance_landlord_rent');
-  });
-
-  test('bối cảnh không hợp lệ trả null', () => {
-    assert.equal(pickScenario('khong-co', Math.random), null);
-    assert.equal(pickScenario(undefined), null);
-    assert.equal(pickScenario(5), null);
-  });
-
-  test('mọi kết quả từ Math.random đều thuộc đúng bối cảnh', () => {
-    for (let i = 0; i < 200; i += 1) {
-      const picked = pickScenario('earning');
-      assert.equal(picked.topicId, 'earning');
-    }
-  });
-});
-
-describe('practiceScenarios: listPublicTopics', () => {
-  test('chỉ trả id, title, description', () => {
-    const topics = listPublicTopics();
-    assert.equal(topics.length, 4);
-    for (const t of topics) assert.deepEqual(Object.keys(t).sort(), ['description', 'id', 'title']);
+  test('qua nhiều lần chọn thật, mọi kịch bản đều xuất hiện và cả hai nhãn đều có', () => {
+    const seen = new Set();
+    for (let i = 0; i < 2000; i += 1) seen.add(pickScenario().id);
+    assert.equal(seen.size, SCENARIOS.length);
+    const labels = new Set([...seen].map((id) => getScenario(id).label));
+    assert.deepEqual([...labels].sort(), ['safe', 'scam']);
   });
 });

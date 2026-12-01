@@ -81,7 +81,6 @@ describe('Điều hướng và phân quyền', () => {
     seedSession(USER);
     mockApi({
       'GET /auth/me': () => ({ data: USER }),
-      'GET /practice/topics': () => ({ data: [] }),
     });
     renderApp('/practice');
     expect(

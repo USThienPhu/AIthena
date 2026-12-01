@@ -65,7 +65,7 @@ const fakeSimulator = {
   },
 };
 
-function buildApp({ rng = seq([0.1, 0]), rateLimiter = (req, res, next) => next() } = {}) {
+function buildApp({ rng = seq([0.1, 0.1, 0]), rateLimiter = (req, res, next) => next() } = {}) {
   const testApp = express();
   testApp.use(express.json());
   testApp.use(
@@ -77,41 +77,16 @@ function buildApp({ rng = seq([0.1, 0]), rateLimiter = (req, res, next) => next(
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
 
-async function startSession(testApp, token, topicId = 'authority') {
-  const res = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({ topicId });
+async function startSession(testApp, token) {
+  const res = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({});
   assert.equal(res.status, 201);
   return res.body;
 }
 
-describe('GET /api/practice/topics', () => {
-  test('cần đăng nhập', async () => {
-    const res = await request(buildApp()).get('/api/practice/topics');
-    assert.equal(res.status, 401);
-  });
-
-  test('trả 4 bối cảnh chỉ có id, title, description', async () => {
-    const { token } = await createUser('alice');
-    const res = await request(buildApp()).get('/api/practice/topics').set(auth(token));
-    assert.equal(res.status, 200);
-    assert.equal(res.body.length, 4);
-    for (const topic of res.body) assert.deepEqual(Object.keys(topic).sort(), ['description', 'id', 'title']);
-  });
-});
-
 describe('POST /api/practice/sessions', () => {
-  test('bối cảnh không hợp lệ trả 400 INVALID_TOPIC', async () => {
-    const { token } = await createUser('alice');
-    const testApp = buildApp();
-    for (const body of [{ topicId: 'khong-co' }, {}, { topicId: 5 }]) {
-      const res = await request(testApp).post('/api/practice/sessions').set(auth(token)).send(body);
-      assert.equal(res.status, 400);
-      assert.equal(res.body.code, 'INVALID_TOPIC');
-    }
-  });
-
   test('tạo phiên, chỉ trả tin mở đầu và không lộ đáp án', async () => {
     const { token } = await createUser('alice');
-    const res = await request(buildApp()).post('/api/practice/sessions').set(auth(token)).send({ topicId: 'authority' });
+    const res = await request(buildApp()).post('/api/practice/sessions').set(auth(token)).send({});
     assert.equal(res.status, 201);
     assert.equal(res.body.messages.length, 1);
     assert.equal(res.body.messages[0].sender, 'bot');
@@ -131,16 +106,22 @@ describe('POST /api/practice/sessions', () => {
     assert.equal(saved.scenarioId, 'authority_police_transfer');
   });
 
-  test('"random" cũng tạo được phiên', async () => {
+  test('không cần body và bỏ qua topicId do client gửi: luôn chọn ngẫu nhiên', async () => {
     const { token } = await createUser('alice');
-    const res = await request(buildApp({ rng: Math.random }))
-      .post('/api/practice/sessions')
-      .set(auth(token))
-      .send({ topicId: 'random' });
-    assert.equal(res.status, 201);
+    const testApp = buildApp({ rng: Math.random });
+    for (const body of [undefined, {}, { topicId: 'authority' }, { topicId: 'khong-co' }]) {
+      const req = request(testApp).post('/api/practice/sessions').set(auth(token));
+      const res = await (body === undefined ? req : req.send(body));
+      assert.equal(res.status, 201);
+      assert.ok(res.body.botName);
+    }
+  });
+
+  test('không cần đăng nhập thì bị từ chối', async () => {
+    const res = await request(buildApp()).post('/api/practice/sessions').send({});
+    assert.equal(res.status, 401);
   });
 });
-
 describe('POST /api/practice/sessions/:id/messages', () => {
   test('gửi tin hợp lệ trả tin người dùng và tin bot, không lộ trường nội bộ', async () => {
     const { token } = await createUser('alice');
@@ -270,9 +251,9 @@ describe('giới hạn tần suất và cách ly dữ liệu', () => {
   test('rate limit trả 429 bằng tiếng Việt, còn rate limit kiểm tra lừa đảo giữ câu cũ', async () => {
     const { token } = await createUser('alice');
     const testApp = buildApp({ rateLimiter: createPracticeRateLimit({ limit: 1 }) });
-    const first = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({ topicId: 'authority' });
+    const first = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({});
     assert.equal(first.status, 201);
-    const second = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({ topicId: 'authority' });
+    const second = await request(testApp).post('/api/practice/sessions').set(auth(token)).send({});
     assert.equal(second.status, 429);
     assert.equal(second.body.code, 'RATE_LIMITED');
     assert.equal(second.body.message, 'Bạn đang nhắn quá nhanh. Vui lòng thử lại sau 1 phút.');
@@ -290,7 +271,7 @@ describe('giới hạn tần suất và cách ly dữ liệu', () => {
   });
 
   test('route đã được mount trong app thật (không có token thì 401, không phải 404)', async () => {
-    const res = await request(app).get('/api/practice/topics');
+    const res = await request(app).post('/api/practice/sessions').send({});
     assert.equal(res.status, 401);
   });
 

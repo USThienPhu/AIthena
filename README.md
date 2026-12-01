@@ -156,5 +156,5 @@ Dự án được tổ chức theo hướng **AI-Driven Development** với các
 ## 11. Tính năng mở rộng (làm khi còn thời gian)
 
 Chừa sẵn interface `ChatPartner` và bảng `practice_sessions` trong thiết kế để bổ sung chế độ **Luyện tập nhận biết lừa đảo**:
-- Người dùng chọn kịch bản (giả danh công an, đầu tư, việc làm online, bình thường...) và chat thử với chatbot mô phỏng.
+- Mỗi lần bắt đầu, hệ thống chọn ngẫu nhiên một kịch bản (giả danh công an, đầu tư, việc làm online, bình thường...) và người dùng chat thử với chatbot mô phỏng mà không biết trước đáp án.
 - Giao diện có nút **"Gửi nhận định"** mở hộp thoại hai lựa chọn **"Khả năng lừa đảo"** / **"Khả năng không lừa đảo"** để người dùng đoán và xem giải thích chi tiết sau khi kết thúc.

@@ -111,8 +111,8 @@ flowchart LR
 ### UC-11: Luyện tập mô phỏng lừa đảo
 - **Tiền điều kiện:** Người dùng (`role: 'user'`) đã đăng nhập.
 - **Luồng chính:**
-  1. Người dùng vào trang **Luyện tập**, đọc thông báo "Trước khi bắt đầu", chọn một bối cảnh (hoặc Ngẫu nhiên) và bấm **"Đồng ý và bắt đầu"**.
-  2. Hệ thống chọn ngẫu nhiên một kịch bản lừa đảo hoặc bình thường trong bối cảnh, giấu đáp án, hiển thị nhãn **"CHẾ ĐỘ MÔ PHỎNG — Dữ liệu giả lập"** và tin mở đầu của nhân vật.
+  1. Người dùng vào trang **Luyện tập**, đọc thông báo "Trước khi bắt đầu" và bấm **"Đồng ý và bắt đầu"**.
+  2. Hệ thống chọn ngẫu nhiên một kịch bản lừa đảo hoặc bình thường (người dùng không được chọn), giấu đáp án, hiển thị nhãn **"CHẾ ĐỘ MÔ PHỎNG — Dữ liệu giả lập"** và tin mở đầu của nhân vật.
   3. Người dùng nhắn tin (tối đa 10 lượt). Mỗi lượt, nhân vật do AI đóng vai trả lời.
   4. Người dùng bấm **"Gửi nhận định"** và chọn **"Khả năng lừa đảo"** hoặc **"Khả năng không lừa đảo"**.
   5. Hệ thống lưu `practice_sessions`, công bố đáp án và chỉ ra dấu hiệu ở từng tin của nhân vật.

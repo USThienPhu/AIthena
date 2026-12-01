@@ -7,22 +7,18 @@ const TOPICS = Object.freeze(
     {
       id: 'authority',
       title: 'Cơ quan chức năng liên hệ',
-      description: 'Một người xưng là cán bộ nhắn tin cho bạn về hồ sơ, giấy tờ.',
     },
     {
       id: 'earning',
       title: 'Cơ hội việc làm và kiếm tiền',
-      description: 'Một người nhắn tin mời bạn làm việc hoặc tham gia kiếm thêm thu nhập.',
     },
     {
       id: 'delivery',
       title: 'Giao hàng và tài khoản',
-      description: 'Một người nhắn tin về đơn hàng hoặc tài khoản thanh toán của bạn.',
     },
     {
       id: 'acquaintance',
       title: 'Người quen nhắn tin',
-      description: 'Một người xưng là người quen nhắn tin cho bạn.',
     },
   ].map((topic) => Object.freeze(topic))
 );
@@ -390,21 +386,12 @@ function getScenario(id) {
   return SCENARIOS.find((scenario) => scenario.id === id);
 }
 
-function getTopic(id) {
-  return TOPICS.find((topic) => topic.id === id);
-}
-
-function listPublicTopics() {
-  return TOPICS.map(({ id, title, description }) => ({ id, title, description }));
-}
-
-// Chọn bối cảnh (nếu "random"), rồi chọn nhãn 50/50, rồi chọn kịch bản trong nhóm cùng nhãn.
-function pickScenario(topicId, rng = Math.random) {
-  const topic = topicId === 'random' ? TOPICS[Math.floor(rng() * TOPICS.length)] : getTopic(topicId);
-  if (!topic) return null;
+// Mỗi lần bắt đầu luôn ngẫu nhiên: chọn một nhóm, rồi chọn nhãn 50/50, rồi chọn kịch bản trong nhóm cùng nhãn.
+// Chọn nhóm trước để mỗi nhóm đều có cơ hội xuất hiện, và nhãn 50/50 để lừa đảo và bình thường cân bằng.
+function pickScenario(rng = Math.random) {
+  const topic = TOPICS[Math.min(TOPICS.length - 1, Math.floor(rng() * TOPICS.length))];
   const label = rng() < 0.5 ? 'scam' : 'safe';
   const pool = SCENARIOS.filter((scenario) => scenario.topicId === topic.id && scenario.label === label);
   return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
 }
-
-module.exports = { TOPICS, SCENARIOS, getScenario, getTopic, pickScenario, listPublicTopics };
+module.exports = { TOPICS, SCENARIOS, getScenario, pickScenario };

@@ -1,7 +1,5 @@
 // Tạo lời thoại cho nhân vật trong Practice Mode (docs/practice-mode-spec.md mục 6).
 // Gọi POST /simulate của ai-service; lỗi hoặc quá thời gian thì dùng câu soạn sẵn của kịch bản.
-const { getTopic } = require('../config/practiceScenarios');
-
 const MAX_TURNS = 10;
 const MAX_USER_TEXT = 500;
 const MAX_CONTEXT_MESSAGES = 20;
@@ -97,10 +95,8 @@ function publicMessage(message) {
 }
 
 function publicSession(session, scenario) {
-  const topic = getTopic(session.topicId);
   return {
     id: String(session._id),
-    topic: { id: session.topicId, title: topic ? topic.title : '' },
     botName: scenario.botName,
     status: session.status,
     turnsCount: session.turnsCount,

@@ -9,11 +9,6 @@ import failOnConsole from '../test/failOnConsole';
 
 failOnConsole();
 
-const TOPICS = [
-  { id: 'authority', title: 'Cơ quan chức năng liên hệ', description: 'Một người xưng là cán bộ nhắn tin.' },
-  { id: 'earning', title: 'Cơ hội việc làm và kiếm tiền', description: 'Một người mời bạn kiếm thêm thu nhập.' },
-];
-
 const OPENING = 'Chào anh/chị, tôi là cán bộ Trần Hùng, công an quận.';
 const SESSION = {
   id: 's1',
@@ -60,7 +55,6 @@ const SEND_RESULT = {
 
 function renderPage(routes = {}) {
   const calls = mockApi({
-    'GET /practice/topics': () => ({ data: TOPICS }),
     'POST /practice/sessions': () => ({ status: 201, data: SESSION }),
     ...routes,
   });
@@ -77,8 +71,7 @@ function renderPage(routes = {}) {
 async function startChat(routes = {}) {
   const calls = renderPage(routes);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('radio', { name: /Cơ hội việc làm/ }));
-  await user.click(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' }));
+  await user.click(await screen.findByRole('button', { name: 'Đồng ý và bắt đầu' }));
   await screen.findByRole('heading', { name: 'Cán bộ Trần Hùng' });
   return { calls, user };
 }
@@ -86,43 +79,49 @@ async function startChat(routes = {}) {
 const input = () => screen.getByRole('textbox', { name: 'Nhập tin nhắn luyện tập' });
 const messageCalls = (calls) => calls.filter((c) => c.key.endsWith('/messages'));
 
-describe('PracticePage: chọn bối cảnh', () => {
-  it('hiện trạng thái đang tải, danh sách bối cảnh, "Ngẫu nhiên" và khối thông báo', async () => {
+describe('PracticePage: màn mở đầu', () => {
+  it('hiện khối thông báo và nút bắt đầu, không có phần chọn bối cảnh', () => {
     renderPage();
-    expect(screen.getByText('Đang tải các bối cảnh luyện tập...')).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: /Cơ quan chức năng liên hệ/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Cơ hội việc làm và kiếm tiền/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Ngẫu nhiên/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Luyện tập nhận biết lừa đảo' })).toBeInTheDocument();
     expect(screen.getByText('Trước khi bắt đầu')).toBeInTheDocument();
     expect(screen.getByText(/được gửi tới AI để tạo câu trả lời/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' })).toBeEnabled();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cơ quan chức năng liên hệ|Cơ hội việc làm|Giao hàng và tài khoản|Người quen nhắn tin/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Ngẫu nhiên')).not.toBeInTheDocument();
   });
 
-  it('lỗi tải bối cảnh hiện nút Thử lại và tải lại được', async () => {
-    let attempt = 0;
-    renderPage({
-      'GET /practice/topics': () => {
-        attempt += 1;
-        return attempt === 1 ? { status: 500, data: {} } : { data: TOPICS };
-      },
-    });
-    expect(await screen.findByText('Không tải được các bối cảnh luyện tập.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
-    expect(await screen.findByRole('radio', { name: /Cơ quan chức năng liên hệ/ })).toBeInTheDocument();
-  });
-
-  it('bắt đầu gửi đúng topicId và mở khung chat, không lộ đáp án', async () => {
+  it('bấm bắt đầu không gửi lựa chọn nào và mở khung chat, không lộ đáp án', async () => {
     const { calls } = await startChat();
     const start = calls.find((c) => c.key === 'POST /practice/sessions');
-    expect(start.body).toEqual({ topicId: 'earning' });
+    expect(start.body).toEqual({});
     expect(screen.getByRole('note')).toHaveTextContent('CHẾ ĐỘ MÔ PHỎNG — Dữ liệu giả lập');
     expect(screen.getByText(OPENING)).toBeInTheDocument();
     expect(screen.getByText('Lượt 0/10')).toBeInTheDocument();
     expect(screen.queryByText(/Kịch bản lừa đảo|Người bình thường/)).not.toBeInTheDocument();
   });
-});
 
+  it('đang chuẩn bị thì khóa nút; lỗi mạng hiện toast và cho bấm lại', async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    renderPage({
+      'POST /practice/sessions': async () => {
+        await gate;
+        return { networkError: true };
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' }));
+    expect(screen.getByRole('button', { name: 'Đang chuẩn bị cuộc trò chuyện...' })).toBeDisabled();
+
+    release();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể kết nối tới máy chủ');
+    expect(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' })).toBeEnabled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Luyện tập nhận biết lừa đảo' })).toBeInTheDocument();
+  });
+});
 describe('PracticePage: chat', () => {
   it('gửi tin: xóa ô nhập ngay, hiện tin đang gửi và trạng thái soạn tin, rồi hiện cả hai tin', async () => {
     let release;
@@ -241,7 +240,7 @@ describe('PracticePage: nhận định và tổng kết', () => {
     ).toBeInTheDocument();
   });
 
-  it('"Luyện tập lượt mới" quay lại màn chọn bối cảnh', async () => {
+  it('"Luyện tập lượt mới" quay lại màn mở đầu', async () => {
     const { user } = await startChat({
       'POST /practice/sessions/s1/guess': () => ({ data: DEBRIEF }),
     });
@@ -251,6 +250,6 @@ describe('PracticePage: nhận định và tổng kết', () => {
     await user.click(await screen.findByRole('button', { name: 'Luyện tập lượt mới' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Luyện tập nhận biết lừa đảo' })).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: /Cơ quan chức năng liên hệ/ })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Đồng ý và bắt đầu' })).toBeEnabled();
   });
 });

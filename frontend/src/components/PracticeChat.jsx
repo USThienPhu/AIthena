@@ -91,7 +91,7 @@ export default function PracticeChat({ session, pendingText = '', sending = fals
             disabled={sending}
             className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 md:flex-none"
           >
-            Chọn bối cảnh khác
+            Bắt đầu lại
           </button>
         </div>
       </header>

@@ -2,15 +2,9 @@ import axiosInstance from './axiosInstance';
 
 // Các lời gọi REST của Practice Mode (docs/practice-mode-spec.md mục 4). Luôn đi qua axiosInstance để có JWT.
 
-// GET /api/practice/topics -> [{ id, title, description }]
-export async function getPracticeTopics() {
-  const { data } = await axiosInstance.get('/practice/topics');
-  return data;
-}
-
-// POST /api/practice/sessions -> phiên mới kèm tin mở đầu (không có đáp án).
-export async function startPracticeSession(topicId) {
-  const { data } = await axiosInstance.post('/practice/sessions', { topicId });
+// POST /api/practice/sessions -> phiên mới kèm tin mở đầu (không có đáp án). Kịch bản do server chọn ngẫu nhiên.
+export async function startPracticeSession() {
+  const { data } = await axiosInstance.post('/practice/sessions', {});
   return data;
 }
 

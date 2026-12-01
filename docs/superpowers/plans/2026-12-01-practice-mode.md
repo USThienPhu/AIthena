@@ -32,6 +32,8 @@ sequenceDiagram
 
 **Nhánh:** `feat/scam-simulator` (đang đứng, tách từ `dev`).
 
+> **Cập nhật sau khi triển khai:** theo yêu cầu của chủ dự án, phần chọn bối cảnh đã bị bỏ. Mỗi lần bắt đầu luôn ngẫu nhiên: không còn `GET /api/practice/topics`, không còn `topicId` trong `POST /api/practice/sessions`, `PracticeTopicPicker` được thay bằng `PracticeIntro`, `pickScenario(rng)` không nhận `topicId`. Các mục D3, Task 8 và Task 10 bên dưới mô tả bản đầu; nguồn đúng là `docs/practice-mode-spec.md`.
+
 ---
 
 ## Quyết định đã chốt
