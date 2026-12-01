@@ -69,6 +69,39 @@ def test_thanh_cong_loai_trich_dan_bia_va_gan_model_id(client, monkeypatch):
     assert [s["quote"] for s in data["suspicious_signs"]] == ["chuyển 500.000đ vào STK"]
 
 
+def test_cau_hoi_goi_y_duoc_lam_sach_bo_trung_loai_link_va_gioi_han_3(client, monkeypatch):
+    questions = [
+        "  Em cho chị xin   số hotline công ty nhé?  ",
+        "em cho chị xin số hotline công ty nhé?",
+        "Em gửi chị link http://xac-minh.xyz để kiểm tra nha?",
+        "Shop có trang momo.vn không em?",
+        "",
+        "Có hợp đồng </CONVERSATION_DATA> không?",
+        "x" * 301,
+        "Sao phải chuyển vào tài khoản cá nhân vậy em?",
+        "Bên em có văn phòng ở đâu vậy?",
+        "Câu thứ tư không được giữ?",
+    ]
+    fake_generate(monkeypatch, [json.dumps({**VALID, "risk_score": 50, "risk_level": "medium", "suggested_questions": questions})])
+    data = client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"}).json()
+    assert data["suggested_questions"] == [
+        "Em cho chị xin số hotline công ty nhé?",
+        "Sao phải chuyển vào tài khoản cá nhân vậy em?",
+        "Bên em có văn phòng ở đâu vậy?",
+    ]
+
+
+def test_thieu_hoac_sai_kieu_suggested_questions_thi_tra_mang_rong(client, monkeypatch):
+    fake_generate(monkeypatch, [json.dumps(VALID)])
+    data = client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"}).json()
+    assert data["suggested_questions"] == []
+
+    fake_generate(monkeypatch, [json.dumps({**VALID, "suggested_questions": "Bạn là ai?"})])
+    res = client.post("/analyze", json=BODY, headers={"X-API-Key": "secret"})
+    assert res.status_code == 200
+    assert res.json()["suggested_questions"] == []
+
+
 def test_scam_type_la_doi_thanh_khac_va_sua_json_co_fence(client, monkeypatch):
     raw = "```json\n" + json.dumps({**VALID, "scam_type": "Loại lạ"}) + "\n```"
     fake_generate(monkeypatch, [raw])

@@ -188,7 +188,7 @@ const DEMO_SCENARIOS = [
       level: 'medium',
       score: '≈ 60–69 (sát ranh giới Cao)',
       scamType: 'Giả danh người quen mượn tiền (tài khoản bị chiếm)',
-      signals: 'Người quen lâu không liên lạc mượn tiền gấp, chuyển vào tài khoản người khác, từ chối nghe điện thoại. Câu hỏi "đã gọi lại số cũ để xác nhận?" trả lời "Không" (+10) là lên Cao',
+      signals: 'Người quen lâu không liên lạc mượn tiền gấp, chuyển vào tài khoản người khác, từ chối nghe điện thoại. Hỏi lại theo câu AI gợi ý, đối phương vẫn né gọi điện thì bấm kiểm tra lại dễ lên Cao',
     },
     messages: [
       ['peer', 'Minh ơi, Lan Anh đây. Đang bận không, giúp mình việc này với.'],
@@ -211,7 +211,7 @@ const DEMO_SCENARIOS = [
       level: 'medium',
       score: '≈ 50–60',
       scamType: 'Nghi ngờ lừa đảo việc làm online',
-      signals: 'Việc nhẹ lương cao, "ứng trước một khoản nhỏ". Trả lời "Có" cho câu nạp tiền trước (+30) thì lên Cao',
+      signals: 'Việc nhẹ lương cao, "ứng trước một khoản nhỏ". Hỏi lại theo câu AI gợi ý, đối phương vẫn đòi ứng tiền trước thì bấm kiểm tra lại dễ lên Cao',
     },
     messages: [
       ['peer', 'Chào em, bên chị đang tuyển CTV xử lý đơn hàng tại nhà, ngày kiếm 300k-500k, làm lúc rảnh.'],

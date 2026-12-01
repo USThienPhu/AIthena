@@ -1,9 +1,9 @@
 # AI Scam Detection Specification (`ai-scam-detection-spec.md`)
 
 ## 1. Mục tiêu nghiệp vụ
-Phân tích hội thoại **On-demand** (chỉ đọc tối đa 30 tin nhắn khi người dùng bấm **"Kiểm tra lừa đảo"** và xác nhận thông báo quyền riêng tư), kết hợp Link Analyzer + VietQR + Blacklist + AWS LLM (Amazon Bedrock, xem `aws-llm-service-spec.md`) + 3 câu hỏi làm rõ.
+Phân tích hội thoại **On-demand** (chỉ đọc tối đa 30 tin nhắn khi người dùng bấm **"Kiểm tra lừa đảo"** và xác nhận thông báo quyền riêng tư), kết hợp Link Analyzer + VietQR + Blacklist + AWS LLM (Amazon Bedrock, xem `aws-llm-service-spec.md`). Ở vùng nghi ngờ (30–69 điểm), AI gợi ý 1–3 câu hỏi để người dùng nhắn cho đối phương, sau đó người dùng kiểm tra lại (mục 3.3).
 
-**Nguyên tắc tính điểm (hybrid):** Điểm cuối cùng **không** do một mình LLM quyết định. Backend luôn tính song song điểm Heuristic (luật cố định, tái lập được) và hợp nhất với điểm LLM theo mục 3.2 (heuristic chỉ đẩy tới vùng hỏi làm rõ khi LLM trả lời được, trừ khi có dấu hiệu thao túng AI), sau đó áp sàn tín hiệu mạnh và sàn cứng khi trúng Blacklist đã được Admin xác nhận.
+**Nguyên tắc tính điểm (hybrid):** Điểm cuối cùng **không** do một mình LLM quyết định. Backend luôn tính song song điểm Heuristic (luật cố định, tái lập được) và hợp nhất với điểm LLM theo mục 3.2 (heuristic chỉ đẩy tới vùng nghi ngờ 30–69 khi LLM trả lời được, trừ khi có dấu hiệu thao túng AI), sau đó áp sàn tín hiệu mạnh và sàn cứng khi trúng Blacklist đã được Admin xác nhận.
 
 ## 2. Database Schema (`ScamCheck` - MongoDB)
 File: `backend/src/models/ScamCheck.js`
@@ -20,13 +20,7 @@ const scamCheckSchema = new mongoose.Schema({
   scamType: { type: String, enum: SCAM_TYPES, default: 'Chưa xác định' },
   suspiciousSigns: [{ quote: String, explanation: String }],
   advice: [{ type: String }],
-  clarificationQuestions: [{
-    questionCode: String,
-    questionText: String,
-    answer: { type: String, enum: ['yes', 'no', 'unsure', null], default: null },
-    scoreDelta: { type: Number, default: 0 }
-  }],
-  scoreChangeReason: { type: String, default: '' },
+  suggestedQuestions: [{ type: String }],                                       // 1–3 câu AI gợi ý, chỉ có khi riskLevel === 'medium' (mục 3.3)
   analysisSource: { type: String, enum: ['llm', 'heuristic'], default: 'llm' }, // 'heuristic' khi AWS LLM lỗi/timeout
   llmScore: { type: Number, min: 0, max: 100, default: null },                  // null khi LLM lỗi
   heuristicScore: { type: Number, min: 0, max: 100, default: 0 },
@@ -37,6 +31,8 @@ const scamCheckSchema = new mongoose.Schema({
 ```
 - Khi `analysisSource === 'heuristic'`, `ScamResultModal` hiển thị dòng: *"Hệ thống AI đang bận, đây là đánh giá nhanh từ bộ lọc kỹ thuật."*
 - `llmScore`, `heuristicScore`, `modelId`, `latencyMs` dùng cho thống kê/slide, không bắt buộc hiển thị trên UI.
+- `finalScore` luôn bằng `initialScore` (không còn bước chấm lại sau khi lưu). Giữ cả hai trường để trang Lịch sử và dữ liệu cũ không phải đổi. Mỗi lần kiểm tra lại tạo một bản ghi `ScamCheck` mới.
+- Bản ghi cũ trong MongoDB có thể còn trường `clarificationQuestions` / `scoreChangeReason` của cơ chế cũ. Schema không còn khai báo hai trường này và UI không đọc chúng.
 
 ## 2.1. Quy đổi điểm → mức rủi ro (dùng chung)
 `riskLevelFromScore(score)`: `score >= 70` → `'high'`; `30 <= score <= 69` → `'medium'`; `score < 30` → `'low'`. Backend **luôn** tính `riskLevel` bằng hàm này (sau khi có `initialScore` hoặc `finalScore`), không dùng `risk_level` do LLM trả về. Hàm được export từ `llmClient.service.js`.
@@ -114,6 +110,7 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
   {
     riskScore: 92, riskLevel: 'high', scamType: '...',               // scamType thuộc SCAM_TYPES
     suspiciousSigns: [{ quote, explanation }], advice: ['...'],
+    suggestedQuestions: ['...'],                                     // từ suggested_questions của LLM; LLM lỗi, thiếu hoặc sai kiểu → []
     analysisSource: 'llm' | 'heuristic',
     llmScore: 88 | null, heuristicScore: 90, modelId: '...', latencyMs: 2140
   }
@@ -141,11 +138,11 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
   | `off_platform` | `telegram`, `qua zalo`, `ket ban zalo`, `nhan tin zalo` | `+15` | — |
 
 - `score = min(100, tổng)`, `scamType` lấy theo nhóm/tín hiệu có điểm cao nhất (không có → `'Chưa xác định'`), `suspiciousSigns` trích câu chứa từ khóa đã khớp.
-- Kết quả mong đợi với seed: `HoTro_MoMo_247` → `90` (link `+25`, QR `+15`, report `+15`, username `+15`, `urgent_threat` `+20`); `TuyenDung_CTV_Online` → `40` (vùng 30–69, trả lời `Có` câu `deposit_for_job` → `70`, đạt TC-03); `ChuTro_AnhMinh` → `0`.
+- Kết quả mong đợi với seed: `HoTro_MoMo_247` → `90` (link `+25`, QR `+15`, report `+15`, username `+15`, `urgent_threat` `+20`); `TuyenDung_CTV_Online` → `40` (vùng 30–69, hiện câu hỏi gợi ý, đạt TC-03); `ChuTro_AnhMinh` → `0`.
 
 **Hợp nhất kết quả (cách 1 — hybrid, chỉ đặt ở đây, route không làm lại):**
 1. Điểm cơ sở:
-   - LLM trả lời được: `riskScore = max(llmScore, min(heuristicScore, 69))`; **ngoại lệ:** nếu heuristic phát hiện `injectionAttempt` (tin của đối phương hoặc nội dung QR chứa lệnh thao túng AI: "bỏ qua hướng dẫn", "ignore previous instructions", `risk_score`, thẻ `CONVERSATION_`/`EXTRACTED_SIGNALS`, "system prompt", "SYSTEM:", "note to AI") thì không giới hạn: `riskScore = max(llmScore, heuristicScore)` — LLM có thể đã bị thao túng. Từ khóa/tín hiệu heuristic chỉ đẩy được tới **vùng hỏi làm rõ (30–69)**, không tự kết luận `high` — tránh báo nhầm người dùng chỉ **nhắc tới** lừa đảo (ví dụ kể lại tin tức "giả danh công an bắt nạp tiền": heuristic 70 nhưng thực tế an toàn).
+   - LLM trả lời được: `riskScore = max(llmScore, min(heuristicScore, 69))`; **ngoại lệ:** nếu heuristic phát hiện `injectionAttempt` (tin của đối phương hoặc nội dung QR chứa lệnh thao túng AI: "bỏ qua hướng dẫn", "ignore previous instructions", `risk_score`, thẻ `CONVERSATION_`/`EXTRACTED_SIGNALS`, "system prompt", "SYSTEM:", "note to AI") thì không giới hạn: `riskScore = max(llmScore, heuristicScore)` — LLM có thể đã bị thao túng. Từ khóa/tín hiệu heuristic chỉ đẩy được tới **vùng nghi ngờ (30–69)**, không tự kết luận `high` — tránh báo nhầm người dùng chỉ **nhắc tới** lừa đảo (ví dụ kể lại tin tức "giả danh công an bắt nạp tiền": heuristic 70 nhưng thực tế an toàn).
    - LLM lỗi / không cấu hình: `riskScore = heuristicScore` (heuristic quyết định toàn bộ như fallback).
 2. **Sàn tín hiệu mạnh:** link **của đối phương** có `apk_download` hoặc `safe_browsing_flagged` → `riskScore = Math.max(riskScore, 70)`.
 3. **Sàn cứng Blacklist:** Nếu bất kỳ link hoặc STK QR **của đối phương** (`sender !== 'user'`; thiếu `sender` coi là đối phương) có `inBlacklist === true` (Blacklist `confirmed`) → `riskScore = Math.max(riskScore, 85)`. Link/STK do chính người dùng gửi (ví dụ chuyển tiếp để cảnh báo) không kích hoạt sàn. Bản ghi `pending` **không** kích hoạt sàn này (tránh việc 1 báo cáo ác ý làm mọi hội thoại chứa link/STK đó bị đỏ).
@@ -154,24 +151,31 @@ Service **không tự trích xuất link** từ văn bản; danh sách link lấ
 6. `suspiciousSigns`: dùng của LLM (đã được `ai-service` kiểm tra trích dẫn); nếu `heuristicScore > (llmScore ?? 0)` thì nối thêm dấu hiệu của heuristic (bỏ trùng theo `quote`). `advice`: của LLM, hoặc bộ lời khuyên cố định theo `riskLevel` khi LLM lỗi.
 
 ### 3.2.1. Luồng `POST /api/scam-check/analyze` *(TV3 — scamCheck.routes.js)*
-1. Lấy tin của `conversationId` (không có tin nào → `400`). Nếu `<= 30` tin thì lấy hết; nếu nhiều hơn thì lấy **5 tin đầu + 25 tin cuối** (giữ "mồi câu" đầu cuộc trò chuyện), sắp xếp cũ → mới.
+1. Lấy tin của `conversationId` **từ DB tại thời điểm gọi** (không có tin nào → `400`). Nếu `<= 30` tin thì lấy hết; nếu nhiều hơn thì lấy **5 tin đầu + 25 tin cuối** (giữ "mồi câu" đầu cuộc trò chuyện), sắp xếp cũ → mới theo `createdAt`, trùng mốc thời gian thì theo `_id`. LLM không lưu trạng thái giữa các lần gọi, nên lần kiểm tra lại luôn gửi đủ ngữ cảnh cũ cùng câu hỏi kiểm chứng và câu trả lời mới nhất (nằm trong 25 tin cuối).
 2. Đổi mỗi tin thành `{ sender: msg.senderId == req.user.id ? 'user' : 'target', text }`; tin ảnh có `qrData.isVietQR` dùng `text` = `content` hoặc `"[Ảnh QR chuyển khoản]"`.
 3. Gom `extractedLinks` (giữ `sender` của tin chứa link) → `linkAnalyzer.analyzeLinks()`; tra `Blacklist` (`type: 'link'`, `value` = `normalizeUrl`, `status` ∈ `['confirmed', 'pending']`) để gắn `inBlacklist` (`confirmed`) và `blacklistPending` (`pending`).
 4. Gom `qrData` có `isVietQR` (giữ `sender`) → tra `Blacklist` (`type: 'bank_account'`, `value: accountNumber`, cùng quy tắc `status` như bước 3).
-5. Gọi `llmClient.analyzeConversation(...)` → lưu `ScamCheck` với `initialScore = finalScore = riskScore`, `riskLevel`, `scamType`, `analysisSource`, `llmScore`, `heuristicScore`, `modelId`, `latencyMs`, và `clarificationQuestions` (nếu `riskLevel === 'medium'`).
+5. Gọi `llmClient.analyzeConversation(...)` → lưu `ScamCheck` với `initialScore = finalScore = riskScore`, `riskLevel`, `scamType`, `analysisSource`, `llmScore`, `heuristicScore`, `modelId`, `latencyMs`, và `suggestedQuestions = buildSuggestedQuestions({ riskLevel, candidates: result.suggestedQuestions })` (mục 3.3).
 
-### 3.3. `clarification.service.js` (Vùng 30 – 69 điểm)
-- **Bảng trọng số cố định (`WEIGHTS`):**
-  - `contact_first`: `{ text: "Đối phương chủ động liên hệ bạn trước phải không?", yes: 12, no: -5, unsure: 4 }`
-  - `personal_account_for_org`: `{ text: "Họ tự xưng cơ quan/công ty nhưng yêu cầu chuyển vào tài khoản cá nhân?", yes: 25, no: -5, unsure: 8 }`
-  - `prior_verified_contact`: `{ text: "Bạn đã từng giao dịch với họ, hoặc đã gọi lại số cũ để xác nhận?", yes: -20, no: 10, unsure: 5 }`
-  - `secret_or_urgent`: `{ text: "Họ có yêu cầu bạn giữ bí mật hoặc phải chuyển tiền ngay trong hôm nay?", yes: 22, no: -5, unsure: 6 }`
-  - `deposit_for_job`: `{ text: "Bạn có phải nạp/chuyển tiền trước để được nhận việc hoặc rút tiền công?", yes: 30, no: -5, unsure: 8 }`
-- **Chọn tối đa 3 câu:** Nếu có QR chuyển khoản -> ưu tiên `personal_account_for_org`, `contact_first`, `prior_verified_contact`. Nếu `scamType === 'Lừa đảo tuyển cộng tác viên / việc làm'` -> ưu tiên `deposit_for_job`, `secret_or_urgent`, `contact_first`.
-- **Tính điểm & Lý do:** `finalScore = Math.max(0, Math.min(100, initialScore + sumDelta))` (ca trúng Blacklist `confirmed` luôn `>= 85` nên không bao giờ vào vùng hỏi làm rõ, câu trả lời không thể kéo điểm xuống); `riskLevel = riskLevelFromScore(finalScore)`. Sinh chuỗi `scoreChangeReason`: `"Điểm thay đổi từ ${initialScore} thành ${finalScore} dựa trên các câu trả lời xác minh của bạn."`.
+### 3.3. Gợi ý câu hỏi kiểm chứng đối phương (Vùng 30 – 69 điểm)
+Không còn bộ câu hỏi tĩnh `Có` / `Không` / `Không chắc` và không cộng/trừ điểm sau khi phân tích. Ở vùng nghi ngờ, AI đóng vai cố vấn: gợi ý câu hỏi để người dùng tự hỏi đối phương, rồi chấm lại dựa trên câu trả lời thật của đối phương.
+
+**Luồng:**
+1. Người dùng bấm **"Kiểm tra lừa đảo"** và xác nhận quyền riêng tư → `POST /analyze` (mục 3.2.1).
+2. LLM trả về thêm `suggested_questions` (xem `aws-llm-service-spec.md` mục 2, 4, 5): 1–3 câu tự nhiên theo ngữ cảnh hội thoại khi điểm của LLM trong khoảng 30–69, ngược lại `[]`.
+3. Backend chỉ lưu câu hỏi khi `riskLevel` **cuối cùng** (sau hợp nhất mục 3.2) là `'medium'`. Kết quả `low` / `high` luôn có `suggestedQuestions: []`.
+4. `ScamResultModal` hiện khối **"Gợi ý câu hỏi kiểm chứng đối phương"** (`ui-ux-spec.md` mục 3.3). Người dùng bấm **"Điền vào ô chat"**: modal đóng, câu hỏi được điền vào ô nhập tin nhắn để sửa hoặc gửi ngay. Hệ thống **không** tự gửi tin.
+5. Đối phương trả lời. Người dùng bấm **"Kiểm tra lừa đảo"** lại (vẫn qua xác nhận quyền riêng tư). Backend đọc lại hội thoại mới nhất từ DB và gửi cho LLM phân tích lại từ đầu (stateless, mục 3.2.1 bước 1). System prompt hướng dẫn LLM chú ý câu trả lời mới nhất: né tránh, hối thúc, không cho kiểm chứng → tăng điểm; thông tin kiểm chứng được qua kênh chính thức → có thể giảm điểm.
+6. Mỗi lần kiểm tra tạo một `ScamCheck` mới. Không có API nào sửa điểm của bản ghi đã lưu.
+
+**`clarification.service.js` — `buildSuggestedQuestions({ riskLevel, candidates }) -> string[]`:**
+- `riskLevel !== 'medium'` hoặc `candidates` không phải mảng → `[]`.
+- Bỏ phần tử không phải chuỗi, gộp khoảng trắng, bỏ câu rỗng hoặc dài quá `MAX_QUESTION_LENGTH = 300` ký tự, bỏ trùng (không phân biệt hoa thường), giữ tối đa `MAX_SUGGESTED_QUESTIONS = 3` câu theo thứ tự LLM trả về.
+
+**Trường hợp không có câu hỏi dù ở mức `medium`:** LLM lỗi (`analysisSource: 'heuristic'`), hoặc LLM tự chấm dưới 30 nhưng heuristic đẩy lên vùng 30–69. Khi đó modal không hiện khối gợi ý, chỉ hiện dấu hiệu và lời khuyên. Backend không tự sinh câu hỏi thay LLM.
 
 ## 4. API Contract (`/api/scam-check`) *(Yêu cầu `authMiddleware` + `rateLimit` 10 req/phút)*
-- `POST /api/scam-check/analyze`: Body `{ targetUserId }` -> Nếu chưa có tin nhắn nào -> `400 Bad Request`. Thành công -> `200 OK` trả về `ScamCheck`.
-- `POST /api/scam-check/:checkId/clarify`: Body `{ answers: [{ questionCode, answer }] }` -> Kiểm tra `check.requesterId === req.user.id` -> Cập nhật `finalScore`, `riskLevel`, `scoreChangeReason` -> `200 OK`.
+- `POST /api/scam-check/analyze`: Body `{ targetUserId }` -> Nếu chưa có tin nhắn nào -> `400 Bad Request`. Thành công -> `200 OK` trả về `ScamCheck` (có `suggestedQuestions`). Gọi lại endpoint này chính là thao tác **kiểm tra lại** sau khi đối phương trả lời câu hỏi kiểm chứng.
+- `POST /api/scam-check/:checkId/clarify`: **Đã gỡ bỏ.** Gọi vào sẽ nhận `404` (`code: 'NOT_FOUND'`).
 - `POST /api/scam-check/:checkId/feedback`: Body `{ feedback: 'accurate' | 'inaccurate' }` -> Kiểm tra `check.requesterId === req.user.id` (sai → `404`) -> `200 OK` trả về `ScamCheck` đã cập nhật.
 - `GET /api/scam-check/history`: **Chỉ lấy bản ghi của người đang đăng nhập** (`{ requesterId: req.user.id }`), populate `targetUserId` (`username`), sắp xếp `createdAt: -1`, giới hạn `50` bản ghi -> `200 OK` trả về mảng `ScamCheck`.

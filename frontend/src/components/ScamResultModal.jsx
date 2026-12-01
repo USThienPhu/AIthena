@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  CheckCircle2,
   Info,
   LoaderCircle,
   ShieldAlert,
@@ -54,10 +53,7 @@ export default function ScamResultModal({
   onContinueAnyway,
   onFeedback,
   feedbackSubmitting = false,
-  onSubmitClarification,
-  clarifying = false,
-  clarifyError = '',
-  clarifySlot = null,
+  onUseQuestion,
 }) {
   const [countdown, setCountdown] = useState(0);
 
@@ -81,18 +77,18 @@ export default function ScamResultModal({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [isHighRisk, result?._id, result?.finalScore]);
+  }, [isHighRisk, result?._id]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
     function handleKeyDown(event) {
-      if (event.key === 'Escape' && !loading && !clarifying) {
+      if (event.key === 'Escape' && !loading) {
         onClose?.();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, loading, clarifying, onClose]);
+  }, [isOpen, loading, onClose]);
 
   if (!isOpen) return null;
 
@@ -100,16 +96,14 @@ export default function ScamResultModal({
   const riskStyle = RISK_STYLES[result?.riskLevel] || RISK_STYLES.medium;
   const RiskIcon = riskStyle.Icon;
 
-  const showClarification =
-    result?.riskLevel === 'medium' &&
-    result?.clarificationQuestions?.length > 0 &&
-    !result?.scoreChangeReason;
+  const suggestedQuestions =
+    result?.riskLevel === 'medium' && Array.isArray(result?.suggestedQuestions) ? result.suggestedQuestions : [];
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !loading && !clarifying) onClose?.();
+        if (event.target === event.currentTarget && !loading) onClose?.();
       }}
     >
       <div
@@ -132,7 +126,7 @@ export default function ScamResultModal({
           <button
             type="button"
             onClick={onClose}
-            disabled={loading || clarifying}
+            disabled={loading}
             aria-label="Đóng kết quả kiểm tra"
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-600 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -205,20 +199,6 @@ export default function ScamResultModal({
                 </div>
               )}
 
-              {result.scoreChangeReason && (
-                <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
-                    <span>{result.scoreChangeReason}</span>
-                  </div>
-                  {result.riskLevel === 'medium' && (
-                    <p className="pl-6 text-xs text-risk-medium-text">
-                      Mức rủi ro vẫn ở vùng nghi ngờ. Bạn nên xác minh lại ngoài cuộc trò chuyện (gọi số tổng đài hoặc số người quen đã lưu).
-                    </p>
-                  )}
-                </div>
-              )}
-
               <section aria-labelledby="suspicious-signs-heading">
                 <h3 id="suspicious-signs-heading" className="text-sm font-semibold text-slate-900">
                   Dấu hiệu đáng ngờ
@@ -263,37 +243,7 @@ export default function ScamResultModal({
                 )}
               </section>
 
-              {clarifySlot}
-
-              {!clarifySlot && showClarification && onSubmitClarification && (
-                <ClarificationStepper
-                  questions={result.clarificationQuestions}
-                  submitting={clarifying}
-                  error={clarifyError}
-                  onSubmit={onSubmitClarification}
-                />
-              )}
-
-              {!clarifySlot && showClarification && !onSubmitClarification && (
-                <section
-                  aria-labelledby="clarify-preview-heading"
-                  className="rounded-2xl border border-risk-medium-border bg-risk-medium-bg p-4"
-                >
-                  <h3 id="clarify-preview-heading" className="text-sm font-semibold text-risk-medium-text">
-                    Câu hỏi làm rõ (vùng nghi ngờ 30 – 69 điểm)
-                  </h3>
-                  <p className="mt-1 text-xs text-risk-medium-text">
-                    Trả lời tối đa 3 câu hỏi xác minh để cập nhật mức rủi ro chính xác hơn.
-                  </p>
-                  <ol className="mt-2.5 space-y-2 text-sm text-slate-900">
-                    {result.clarificationQuestions.slice(0, 3).map((q, idx) => (
-                      <li key={q.questionCode || idx} className="rounded-xl bg-white px-3 py-2 text-xs font-medium">
-                        {idx + 1}. {q.questionText}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-              )}
+              <ClarificationStepper key={result._id} questions={suggestedQuestions} onUseQuestion={onUseQuestion} />
             </>
           )}
         </div>
@@ -365,7 +315,7 @@ export default function ScamResultModal({
               <button
                 type="button"
                 onClick={onClose}
-                disabled={loading || clarifying}
+                disabled={loading}
                 className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Đóng

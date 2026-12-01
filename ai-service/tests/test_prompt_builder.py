@@ -89,6 +89,22 @@ def test_system_prompt_co_quy_tac_an_toan_va_du_scam_types():
         assert t in SYSTEM_PROMPT
 
 
+def test_system_prompt_yeu_cau_cau_hoi_goi_y_va_cham_lai_sau_khi_hoi_kiem_chung():
+    assert "suggested_questions" in SYSTEM_PROMPT
+    assert "Chỉ khi risk_score từ 30 đến 69" in SYSTEM_PROMPT
+    assert "Luôn chấm lại toàn bộ hội thoại từ đầu" in SYSTEM_PROMPT
+
+
+def test_vi_du_mau_co_trich_dan_nguyen_van_va_dung_vung_cau_hoi():
+    examples = re.findall(r"Hội thoại: (\[.*?\])\nKết quả: (\{.*?\})\n", SYSTEM_PROMPT)
+    assert len(examples) == 3
+    for conversation, result in examples:
+        texts = [m["noi_dung"] for m in json.loads(conversation)]
+        data = json.loads(result)
+        assert all(any(s["quote"] in t for t in texts) for s in data["suspicious_signs"])
+        assert bool(data["suggested_questions"]) == (30 <= data["risk_score"] <= 69)
+
+
 def test_scam_types_giong_backend():
     import json, subprocess
     from pathlib import Path

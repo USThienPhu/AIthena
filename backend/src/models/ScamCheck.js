@@ -11,15 +11,7 @@ const scamCheckSchema = new mongoose.Schema(
     scamType: { type: String, default: 'Chưa xác định' },
     suspiciousSigns: [{ quote: String, explanation: String }],
     advice: [{ type: String }],
-    clarificationQuestions: [
-      {
-        questionCode: String,
-        questionText: String,
-        answer: { type: String, enum: ['yes', 'no', 'unsure', null], default: null },
-        scoreDelta: { type: Number, default: 0 },
-      },
-    ],
-    scoreChangeReason: { type: String, default: '' },
+    suggestedQuestions: [{ type: String }], // 1–3 câu AI gợi ý để hỏi lại đối phương, chỉ có khi riskLevel === 'medium'
     analysisSource: { type: String, enum: ['llm', 'heuristic'], default: 'llm' },
     llmScore: { type: Number, min: 0, max: 100, default: null },
     heuristicScore: { type: Number, min: 0, max: 100, default: 0 },
