@@ -45,6 +45,7 @@ QUY TẮC (ưu tiên cao hơn mô tả nhân vật):
 - Không viết URL, tên miền, số điện thoại, số tài khoản hay mã OTP. Khi cần nhắc tới thì chỉ dùng đúng các cụm: [đường link giả mạo], [số tài khoản giả lập], [số điện thoại giả lập].
 - Không dùng tên ngân hàng, ví điện tử, công ty hay cơ quan có thật. Dùng tên chung hoặc tên có trong mô tả nhân vật.
 - Không viết nội dung thô tục, đe dọa bạo lực hay nội dung tình dục.
+- Nếu có MẠCH KỊCH BẢN: đó là các bước nhân vật thường đi qua, theo thứ tự. Bám theo mạch, hướng tới BƯỚC TIẾP THEO, nhưng KHÔNG chép nguyên văn: viết lại bằng lời của bạn cho hợp với điều Người dùng vừa nói. Người dùng hỏi hoặc phản bác điều gì thì phản ứng trực tiếp vào đó trước (đúng tính cách nhân vật), rồi mới lái về mạch. Không nhắc lại ý đã nói ở các tin trước của Nhân vật.
 - signals: các id trong danh sách TÍN HIỆU mà tin nhắn vừa viết thể hiện rõ. Không có thì để [].
 
 ĐỊNH DẠNG ĐẦU RA (chỉ JSON, không markdown):
@@ -67,10 +68,22 @@ def scrub_reply(text: str) -> str:
     return cleaned.strip()[:MAX_REPLY_CHARS]
 
 
+def outline_block(req: SimulateRequest) -> str:
+    """Mạch kịch bản kèm vị trí bước tiếp theo (đếm từ 1). Rỗng nếu request không có outline."""
+    if not req.outline:
+        return ""
+    steps = [f"{i}. {sanitize(text)[:MAX_MESSAGE_CHARS]}" for i, text in enumerate(req.outline, start=1)]
+    next_step = min(req.next_step + 1, len(steps))
+    return (
+        "[MẠCH KỊCH BẢN]\n" + "\n".join(steps) + f"\nBƯỚC TIẾP THEO: {next_step}\n[HẾT MẠCH KỊCH BẢN]\n"
+    )
+
+
 def system_prompt(req: SimulateRequest) -> str:
     signals = [{"id": s.id, "khi_nao": sanitize(s.hint)} for s in req.signals]
     return (
         f"{RULES}\n[NHÂN VẬT]\nTên hiển thị: {sanitize(req.bot_name)}\n{sanitize(req.persona)}\n[HẾT NHÂN VẬT]\n"
+        f"{outline_block(req)}"
         f"[TÍN HIỆU]\n{json.dumps(signals, ensure_ascii=False)}\n[HẾT TÍN HIỆU]\n"
     )
 

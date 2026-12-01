@@ -68,9 +68,16 @@ describe('simulator.service: toSimulateRequest', () => {
     source: 'llm',
   }));
 
-  test('chỉ gửi 4 khóa, tín hiệu chỉ có id và hint, 20 tin cuối', () => {
+  test('gửi mạch kịch bản (outline) và bước tiếp theo để AI bám theo', () => {
+    const body = toSimulateRequest(scenario, messages, 2);
+    assert.deepEqual(body.outline, scenario.script.map((line) => line.text));
+    assert.equal(body.next_step, 2);
+    assert.equal(toSimulateRequest(scenario, messages).next_step, 0);
+  });
+
+  test('chỉ gửi các khóa cần thiết, tín hiệu chỉ có id và hint, 20 tin cuối', () => {
     const body = toSimulateRequest(scenario, messages);
-    assert.deepEqual(Object.keys(body).sort(), ['bot_name', 'messages', 'persona', 'signals']);
+    assert.deepEqual(Object.keys(body).sort(), ['bot_name', 'messages', 'next_step', 'outline', 'persona', 'signals']);
     assert.ok(body.signals.length > 0);
     for (const s of body.signals) assert.deepEqual(Object.keys(s).sort(), ['hint', 'id']);
     assert.equal(body.messages.length, 20);
@@ -129,6 +136,48 @@ describe('simulator.service: reply', () => {
       assert.deepEqual(out.signalIds, scenario.script[2].signalIds);
     });
   }
+
+  test('request gửi đi chứa outline và next_step đúng với lượt hiện tại', async () => {
+    const { fetchImpl, calls } = fakeFetch(ok({ reply: 'Ok', signals: [] }));
+    await reply(
+      { scenario, messages: history, botTurnIndex: 3 },
+      { fetchImpl, url: 'http://localhost:8000/simulate', apiKey: 'k' }
+    );
+    assert.equal(calls[0].body.next_step, 3);
+    assert.equal(calls[0].body.outline.length, scenario.script.length);
+  });
+
+  describe('ghi log lý do dùng câu soạn sẵn (không lộ nội dung)', () => {
+    const cases = [
+      ['chưa cấu hình URL', { url: '' }, /chưa cấu hình AWS_LLM_API_URL/],
+      ['sai key (401)', { fetchImpl: async () => ({ status: 401, json: async () => ({}) }) }, /401.*AWS_LLM_API_KEY/],
+      ['chưa có /simulate (404)', { fetchImpl: async () => ({ status: 404, json: async () => ({}) }) }, /404.*\/simulate/],
+      ['Bedrock lỗi (502)', { fetchImpl: async () => ({ status: 502, json: async () => ({}) }) }, /502.*Bedrock/],
+      [
+        'không kết nối được',
+        {
+          fetchImpl: async () => {
+            throw new TypeError('fetch failed');
+          },
+        },
+        /không gọi được ai-service/,
+      ],
+      ['lời thoại rỗng', { fetchImpl: ok({ reply: '  ', signals: [] }) }, /lời thoại rỗng/],
+    ];
+    for (const [name, opts, pattern] of cases) {
+      test(name, async (t) => {
+        const warn = t.mock.method(console, 'warn', () => {});
+        await reply(
+          { scenario, messages: history, botTurnIndex: 1 },
+          { url: 'http://localhost:8000/simulate', apiKey: 'k', ...opts }
+        );
+        assert.equal(warn.mock.callCount(), 1);
+        const line = String(warn.mock.calls[0].arguments[0]);
+        assert.match(line, pattern);
+        assert.ok(!line.includes(history[1].text), 'không được log nội dung tin nhắn');
+      });
+    }
+  });
 
   test('chưa cấu hình URL thì không gọi fetch và dùng câu soạn sẵn', async () => {
     const { fetchImpl, calls } = fakeFetch(ok({ reply: 'x' }));

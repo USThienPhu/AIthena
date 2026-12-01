@@ -37,11 +37,15 @@ function simulateUrlFrom(analyzeUrl) {
 }
 
 // Chỉ gửi những gì LLM cần để đóng vai. Không gửi nhãn đáp án, tên kịch bản hay loại lừa đảo.
-function toSimulateRequest(scenario, messages) {
+// outline là mạch kịch bản (các tin soạn sẵn theo thứ tự): AI bám theo mạch này nhưng tự viết lại lời thoại
+// cho hợp với câu người dùng vừa nói. next_step là bước tiếp theo trong mạch (số tin của nhân vật đã có).
+function toSimulateRequest(scenario, messages, botTurnIndex = 0) {
   return {
     bot_name: scenario.botName,
     persona: scenario.persona,
     signals: scenario.signals.map(({ id, hint }) => ({ id, hint })),
+    outline: scenario.script.map((line) => line.text),
+    next_step: Math.max(0, botTurnIndex),
     messages: messages.slice(-MAX_CONTEXT_MESSAGES).map((m) => ({ sender: m.sender, text: String(m.text ?? '') })),
   };
 }
@@ -49,6 +53,36 @@ function toSimulateRequest(scenario, messages) {
 function scriptReply(scenario, botTurnIndex) {
   const line = scenario.script[Math.min(Math.max(botTurnIndex, 0), scenario.script.length - 1)];
   return { text: line.text, signalIds: [...line.signalIds], source: 'script' };
+}
+
+const STATUS_HINTS = {
+  401: ' (sai AWS_LLM_API_KEY)',
+  404: ' (ai-service chưa có /simulate, cần cập nhật và restart)',
+  502: ' (Bedrock lỗi)',
+};
+
+// Gọi ai-service. Trả { reply } nếu có lời thoại hợp lệ, hoặc { failure } với lý do để ghi log.
+async function callSimulator({ scenario, messages, botTurnIndex }, { fetchImpl, url, apiKey, timeoutMs }) {
+  if (!url) return { failure: 'chưa cấu hình AWS_LLM_API_URL' };
+  try {
+    const res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify(toSimulateRequest(scenario, messages, botTurnIndex)),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status !== 200) {
+      return { failure: `ai-service trả ${res.status}${STATUS_HINTS[res.status] ?? ''}` };
+    }
+    const data = await res.json();
+    const text = typeof data?.reply === 'string' ? scrubBotText(data.reply) : '';
+    if (!text) return { failure: 'lời thoại rỗng hoặc sai định dạng' };
+    const allowed = new Set(scenario.signals.map((s) => s.id));
+    const ids = Array.isArray(data.signals) ? data.signals.filter((id) => allowed.has(id)) : [];
+    return { reply: { text, signalIds: [...new Set(ids)], source: 'llm' } };
+  } catch (err) {
+    return { failure: `không gọi được ai-service (${err?.name || 'lỗi'})` };
+  }
 }
 
 async function reply({ scenario, messages, botTurnIndex }, options = {}) {
@@ -59,31 +93,12 @@ async function reply({ scenario, messages, botTurnIndex }, options = {}) {
     timeoutMs = 12000,
   } = options;
 
-  if (url) {
-    try {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
-        body: JSON.stringify(toSimulateRequest(scenario, messages)),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.status === 200) {
-        const data = await res.json();
-        const text = typeof data?.reply === 'string' ? scrubBotText(data.reply) : '';
-        if (text) {
-          const allowed = new Set(scenario.signals.map((s) => s.id));
-          const ids = Array.isArray(data.signals) ? data.signals.filter((id) => allowed.has(id)) : [];
-          return { text, signalIds: [...new Set(ids)], source: 'llm' };
-        }
-      }
-    } catch {
-      // Rơi xuống câu soạn sẵn bên dưới.
-    }
-  }
-  console.warn('[simulator] dùng câu soạn sẵn'); // không log nội dung
+  const result = await callSimulator({ scenario, messages, botTurnIndex }, { fetchImpl, url, apiKey, timeoutMs });
+  if (result.reply) return result.reply;
+  // Ghi rõ lý do để biết vì sao bot trả lời cứng nhắc. Không log nội dung tin nhắn.
+  console.warn(`[simulator] dùng câu soạn sẵn: ${result.failure}`);
   return scriptReply(scenario, botTurnIndex);
 }
-
 // Chỉ những trường người dùng được thấy trong lúc chat.
 function publicMessage(message) {
   return {

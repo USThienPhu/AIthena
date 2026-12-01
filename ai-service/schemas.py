@@ -100,6 +100,9 @@ class SimulateRequest(BaseModel):
     bot_name: str = Field(min_length=1, max_length=60)
     persona: str = Field(min_length=1, max_length=4000)
     signals: list[SimSignal] = Field(default=[], max_length=12)
+    # Mạch kịch bản: các tin mẫu theo thứ tự. AI bám theo mạch nhưng tự viết lại lời thoại.
+    outline: list[str] = Field(default=[], max_length=10)
+    next_step: int = Field(default=0, ge=0, le=50)
     messages: list[SimMessage] = Field(min_length=1, max_length=40)
 
 

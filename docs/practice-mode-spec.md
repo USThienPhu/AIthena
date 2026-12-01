@@ -82,7 +82,8 @@ Giới hạn: tối đa 10 tin của người dùng mỗi phiên, 500 ký tự m
 ## 6. Bot và phương án dự phòng
 - Tin mở đầu luôn lấy từ `script[0]`, không gọi LLM.
 - Các lượt sau, backend gọi `POST /simulate` của `ai-service` (`aws-llm-service-spec.md` mục 8). LLM trả lời kèm danh sách `signals` đã thể hiện; backend chỉ giữ id thuộc kịch bản.
-- LLM lỗi, quá thời gian (12 giây), trả sai định dạng hoặc chưa cấu hình URL: bot dùng `script[botTurnIndex]` (giữ `signalIds` gắn sẵn). Người dùng không thấy lỗi.
+- Backend gửi kèm mạch kịch bản (`outline` là 6 tin mẫu, `next_step` là bước tiếp theo) để AI bám theo kịch bản nhưng tự diễn đạt theo câu người dùng vừa nói, không chép nguyên văn.
+- LLM lỗi, quá thời gian (12 giây), trả sai định dạng hoặc chưa cấu hình URL: bot dùng `script[botTurnIndex]` (giữ `signalIds` gắn sẵn). Người dùng không thấy lỗi, nhưng backend ghi log một dòng `[simulator] dùng câu soạn sẵn: <lý do>` (chưa cấu hình URL, sai key 401, chưa có `/simulate` 404, Bedrock lỗi 502, không kết nối được, lời thoại rỗng). Không log nội dung tin nhắn. Nếu bot luôn trả lời giống nhau theo thứ tự cố định thì xem log này trước.
 - Backend và `ai-service` đều thay URL, tên miền và dãy từ 6 chữ số trong lời bot bằng cụm giữ chỗ.
 
 ## 7. Quyền riêng tư
