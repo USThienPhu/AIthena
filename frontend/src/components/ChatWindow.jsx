@@ -253,7 +253,7 @@ export default function ChatWindow({
 
       <FlaggedBanner user={selectedUser} />
 
-      <div className="relative min-h-0 flex-1 bg-slate-50">
+      <div className="bg-chat-pattern relative min-h-0 flex-1">
         <div
           ref={listRef}
           onScroll={handleScroll}

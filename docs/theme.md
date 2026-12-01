@@ -25,7 +25,7 @@ Tài liệu này quy định **Theme chủ đạo** cho toàn bộ giao diện *
 |---|---|---|---|
 | `bg-app` | `#F8FAFC` | `bg-slate-50` | Nền tổng thể toàn trang |
 | `bg-surface` | `#FFFFFF` | `bg-white` | Nền khung chat, Sidebar, Modal, Card |
-| `bg-subtle` | `#F1F5F9` | `bg-slate-100` | Nền tin nhắn của đối phương, ô input, hover item |
+| `bg-subtle` | `#F1F5F9` | `bg-slate-100` | Ô input, hover item |
 | `text-primary` | `#0F172A` | `text-slate-900` | Tiêu đề, nội dung tin nhắn chính |
 | `text-secondary` | `#475569` | `text-slate-600` | Mô tả phụ, timestamp, label |
 | `border-default` | `#E2E8F0` | `border-slate-200` | Đường chia khung chat, viền input & card |
@@ -89,7 +89,13 @@ Mỗi mức có 4 token theo mẫu `risk-{low|medium|high}-{bg|text|border|accen
 - `font-mono`: JetBrains Mono, dùng cho số tài khoản, mã BIN, điểm số và URL.
 - Hai font được cài qua gói `@fontsource-variable/*` và import ở đầu `index.css`, không gọi Google Fonts CDN.
 
-### 5.4. Quy tắc nền tảng
+### 5.4. Nền khu vực chat
+- Utility `bg-chat-pattern` (khai báo bằng `@utility` trong `index.css`): nền `slate-50` với lưới chấm `slate-300` 1px, cách nhau 20px. Họa tiết tĩnh, không chuyển động.
+- Dùng cho vùng danh sách tin nhắn (`ChatWindow`) và empty state của `ChatPage`. Sidebar, header và ô nhập giữ nền `bg-white`.
+- Bong bóng trên nền này luôn có viền và `shadow-sm`: tin của mình `bg-brand-soft border-brand-border`, tin của đối phương `bg-white border-slate-200`.
+- Chữ nhỏ trên nền `bg-brand-soft` dùng `text-brand-hover` (tương phản khoảng 5.5:1). `text-brand-primary` trên nền này chỉ đạt khoảng 4.1:1, chưa đủ 4.5:1 cho chữ thường.
+
+### 5.5. Quy tắc nền tảng
 - Màu nền và chữ mặc định của `body`: `slate-50` và `slate-900`.
 - Viền focus toàn cục khi dùng bàn phím: `outline` 2px màu `brand-primary`.
 - Người dùng bật "giảm chuyển động" của hệ điều hành sẽ không thấy animation và transition.

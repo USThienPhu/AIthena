@@ -20,10 +20,10 @@ describe('MessageBubble: tin text', () => {
     expect(screen.getByText('Chào bạn')).toBeInTheDocument();
   });
 
-  it('tin của đối phương căn trái, nền xám nhạt', () => {
+  it('tin của đối phương căn trái, nền trắng có viền', () => {
     render(<MessageBubble message={{ ...base, type: 'text', content: 'Chào' }} isMine={false} />);
     const bubble = screen.getByTestId('message-bubble');
-    expect(bubble).toHaveClass('bg-slate-100');
+    expect(bubble).toHaveClass('bg-white', 'border-slate-200');
     expect(bubble.parentElement).toHaveClass('justify-start');
   });
 
