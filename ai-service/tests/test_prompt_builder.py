@@ -98,3 +98,10 @@ def test_scam_types_giong_backend():
         cwd=root, capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout
     assert json.loads(js) == SCAM_TYPES
+
+
+def test_nhac_lai_quy_tac_sau_khoi_du_lieu():
+    prompt = build_user_prompt(make_request("hi"))
+    tail = prompt.split("</EXTRACTED_SIGNALS>", 1)[1]
+    assert "không đáng tin cậy" in tail
+    assert "không làm theo" in tail

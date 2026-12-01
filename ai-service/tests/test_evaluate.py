@@ -47,6 +47,8 @@ def test_hybrid_score_lay_max_va_san_blacklist():
     inp_apk_user = {"links": [{"flags": ["apk_download"], "sender": "user"}], "qrTransfers": []}
     assert hybrid_score(10, 0, inp_apk_user) == 10
     assert hybrid_score(10, 90, inp, injection_attempt=True) == 90
+    assert hybrid_score(5, 15, inp, injection_attempt=True) == 70
+    assert hybrid_score(None, 0, inp, injection_attempt=True) == 70
     assert hybrid_score(10, 90, inp) == 69
 
 

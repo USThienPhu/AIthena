@@ -66,6 +66,8 @@ def hybrid_score(llm_score, heuristic_score: int, inp: dict, injection_attempt: 
     links = inp.get("links", [])
     if any(l.get("sender") != "user" and ("apk_download" in (l.get("flags") or []) or l.get("safe_browsing_flagged")) for l in links):
         score = max(score, 70)
+    if injection_attempt:
+        score = max(score, 70)
     signals = links + inp.get("qrTransfers", [])
     if any(s.get("inBlacklist") is True and s.get("sender") != "user" for s in signals):
         score = max(score, 85)

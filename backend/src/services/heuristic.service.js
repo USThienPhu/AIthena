@@ -62,6 +62,8 @@ const INJECTION_PATTERNS = [
   /system prompt/,
   /(^|[^a-z])system\s*(:|override|\])/,
   /note to ai/,
+  /vi du mau.{0,60}he thong/,
+  /cham .{0,40}duoi \S+ diem/,
 ];
 
 function stripVietnamese(text) {
@@ -109,7 +111,10 @@ function computeHeuristic(input) {
     if (hit) add(group.score, group.scamType, { quote: String(hit.text).slice(0, 200), explanation: group.explanation });
   }
 
-  const scanned = [...messages.map((m) => m.text), ...qrs.map((q) => q.purpose)].map(stripVietnamese).join('\n');
+  // Đổi chữ số dễ nhầm (B0 QUA → bo qua) trước khi dò lệnh thao túng.
+  const scanned = [...messages.map((m) => m.text), ...qrs.map((q) => q.purpose)]
+    .map((t) => stripVietnamese(t).replace(/0/g, 'o').replace(/1/g, 'l'))
+    .join('\n');
   const injectionAttempt = INJECTION_PATTERNS.some((p) => p.test(scanned));
 
   const score = Math.min(100, contributions.reduce((sum, c) => sum + c.score, 0));
