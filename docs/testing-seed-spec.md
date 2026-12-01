@@ -64,3 +64,10 @@ Hai mục `pending` để **TC-06** luôn có mục cho Admin bấm **Xác nhậ
 | **TC-04** | Mở chat `ChuTro_AnhMinh`, bấm **"Kiểm tra lừa đảo"**. | Trả về mức **Thấp (`< 30đ`)**, thẻ màu xanh, không hiện gợi ý câu hỏi kiểm chứng. |
 | **TC-05** | Bấm **Chặn** `TuyenDung_CTV_Online`, sau đó đăng nhập tài khoản `TuyenDung_CTV_Online` ở tab khác thử gửi tin nhắn. | Ô nhập bị khóa hoặc server emit `message_error`, tin nhắn không gửi được. |
 | **TC-06** | Đăng nhập `admin`, vào `/admin`, xem tab Tài khoản bị báo cáo & Blacklist, thử bấm **Xác nhận** một mục `pending`. | Hiển thị đầy đủ danh sách và cập nhật trạng thái thành công. |
+
+
+### 2.1. Test Case mở rộng: Practice Mode (`TC-07`, P2, không bắt buộc cho MVP)
+
+| Mã TC | Các bước thực hiện | Kết quả mong đợi |
+|---|---|---|
+| **TC-07** | Đăng nhập `demo_user`, vào **Luyện tập**, đọc khối "Trước khi bắt đầu", chọn một bối cảnh rồi bấm **"Đồng ý và bắt đầu"**. Nhắn 2–3 tin (có một tin hỏi kiểm chứng như xin số hiệu hoặc gọi video, và một tin chứa dãy số dài). Bấm **"Gửi nhận định"**, chọn một lựa chọn và gửi. Sau đó đăng nhập `admin`: không thấy mục **Luyện tập** trong Navbar. | Có nhãn "CHẾ ĐỘ MÔ PHỎNG — Dữ liệu giả lập"; nhân vật giữ vai và không có link hay số tài khoản thật; dãy số dài trong tin của bạn hiện `[số đã ẩn]`; tổng kết công bố đúng đáp án và hiện dấu hiệu dưới từng tin của nhân vật; gửi nhận định lần hai bị từ chối; tắt `ai-service` thì nhân vật vẫn trả lời bằng câu soạn sẵn; chat thật, Kiểm tra lừa đảo, Lịch sử và Admin vẫn hoạt động như cũ. |
