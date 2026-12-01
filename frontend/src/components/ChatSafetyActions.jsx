@@ -7,7 +7,13 @@ import PrivacyConfirmModal from './PrivacyConfirmModal';
 import ScamResultModal from './ScamResultModal';
 import ReportModal from './ReportModal';
 
-export default function ChatSafetyActions({ targetUser, messages = [], onBlockChange }) {
+/**
+ * Props:
+ *  - targetUser, messages, onBlockChange
+ *  - onUseQuestion(question): điền câu hỏi kiểm chứng AI gợi ý vào ô nhập tin nhắn của ChatWindow.
+ *    Không truyền (ví dụ khi cuộc trò chuyện bị chặn) thì modal chỉ cho sao chép câu hỏi.
+ */
+export default function ChatSafetyActions({ targetUser, messages = [], onBlockChange, onUseQuestion }) {
   const { showToast } = useToast();
   const targetId = targetUser?.id || targetUser?._id || '';
 
@@ -19,8 +25,6 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
   const [analyzeError, setAnalyzeError] = useState('');
   const [scamResult, setScamResult] = useState(null);
 
-  const [clarifying, setClarifying] = useState(false);
-  const [clarifyError, setClarifyError] = useState('');
   const [feedbackSubmitting, setFeedbackSubmitting] = useState(false);
 
   const [reportSubmitting, setReportSubmitting] = useState(false);
@@ -36,8 +40,6 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
     setAnalyzing(false);
     setAnalyzeError('');
     setScamResult(null);
-    setClarifying(false);
-    setClarifyError('');
     setFeedbackSubmitting(false);
     setReportSubmitting(false);
     setReportError('');
@@ -57,7 +59,6 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
     setResultOpen(true);
     setAnalyzing(true);
     setAnalyzeError('');
-    setClarifyError('');
     setScamResult(null);
 
     try {
@@ -72,19 +73,11 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
     }
   }
 
-  async function handleSubmitClarification(answers) {
-    if (!scamResult?._id || clarifying) return;
-    setClarifying(true);
-    setClarifyError('');
-    try {
-      const { data } = await axiosInstance.post(`/scam-check/${scamResult._id}/clarify`, { answers });
-      setScamResult(data);
-      showToast('Đã cập nhật điểm rủi ro theo câu trả lời xác minh.', { type: 'success' });
-    } catch (error) {
-      setClarifyError(getErrorMessage(error, 'Không thể gửi câu trả lời. Vui lòng thử lại.'));
-    } finally {
-      setClarifying(false);
-    }
+  // Đóng modal rồi điền câu hỏi vào ô chat. Người dùng gửi cho đối phương, chờ trả lời,
+  // sau đó bấm "Kiểm tra lừa đảo" lại để backend phân tích lại toàn bộ hội thoại mới nhất.
+  function handleUseQuestion(question) {
+    setResultOpen(false);
+    onUseQuestion?.(question);
   }
 
   async function handleFeedback(checkId, feedback) {
@@ -226,9 +219,7 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
         onContinueAnyway={() => setResultOpen(false)}
         onFeedback={handleFeedback}
         feedbackSubmitting={feedbackSubmitting}
-        onSubmitClarification={handleSubmitClarification}
-        clarifying={clarifying}
-        clarifyError={clarifyError}
+        onUseQuestion={onUseQuestion ? handleUseQuestion : undefined}
       />
 
       <ReportModal

@@ -254,6 +254,60 @@ describe('ChatWindow: kết nối và chặn', () => {
   });
 });
 
+describe('ChatWindow: gợi ý câu hỏi kiểm chứng từ AI', () => {
+  const QUESTION = 'Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?';
+  const mediumResult = (id) => ({
+    _id: id,
+    initialScore: 50,
+    finalScore: 50,
+    riskLevel: 'medium',
+    scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+    suspiciousSigns: [],
+    advice: [],
+    suggestedQuestions: [QUESTION],
+    userFeedback: null,
+  });
+
+  async function runCheck() {
+    await userEvent.click(screen.getByRole('button', { name: /Kiểm tra lừa đảo/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    await screen.findByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' });
+  }
+
+  it('điền câu hỏi vào ô nhập, focus để gửi ngay, rồi kiểm tra lại gọi /analyze lần nữa', async () => {
+    let checkCount = 0;
+    const calls = mockApi({ 'POST /scam-check/analyze': () => ({ data: mediumResult(`check-${++checkCount}`) }) });
+    const { sendMessage } = renderWindow({ messages: [textMessage('m1', 'u2', 'Ứng trước 200k nhé em')] });
+    await userEvent.type(input(), 'nháp cũ');
+
+    await runCheck();
+    await userEvent.click(screen.getByRole('button', { name: /^Điền vào ô chat/ }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(input()).toHaveValue(QUESTION);
+    expect(input()).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    expect(sendMessage).toHaveBeenCalledWith({ receiverId: 'u2', type: 'text', content: QUESTION });
+
+    await runCheck();
+    expect(calls.filter((c) => c.key === 'POST /scam-check/analyze')).toHaveLength(2);
+  });
+
+  it('cuộc trò chuyện bị chặn thì chỉ cho sao chép, không có nút "Điền vào ô chat"', async () => {
+    mockApi({ 'POST /scam-check/analyze': () => ({ data: mediumResult('check-1') }) });
+    renderWindow({
+      selectedUser: { ...PEER, hasBlockedMe: true },
+      messages: [textMessage('m1', 'u2', 'Ứng trước 200k nhé em')],
+    });
+
+    await runCheck();
+
+    expect(screen.queryByRole('button', { name: /^Điền vào ô chat/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Sao chép: ${QUESTION}` })).toBeInTheDocument();
+  });
+});
+
 describe('ChatWindow: gửi ảnh', () => {
   const choose = (file) => fireEvent.change(screen.getByLabelText('Chọn ảnh để gửi'), { target: { files: [file] } });
 

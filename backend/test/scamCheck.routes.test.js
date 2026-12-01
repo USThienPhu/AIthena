@@ -18,11 +18,7 @@ const { signToken } = require('../src/middlewares/auth');
 const { makeConversationId } = require('../src/utils/conversation');
 const { createScamCheckRouter } = require('../src/routes/scamCheck.routes');
 const { createScamCheckRateLimit } = require('../src/middlewares/rateLimit');
-const {
-  riskLevelFromScore,
-  selectClarificationQuestions,
-  applyClarificationAnswers,
-} = require('../src/services/clarification.service');
+const { buildSuggestedQuestions, MAX_QUESTION_LENGTH } = require('../src/services/clarification.service');
 
 let mongod;
 
@@ -63,51 +59,66 @@ function buildTestApp(router) {
   return testApp;
 }
 
-describe('clarification.service (W3-3.1)', () => {
-  test('riskLevelFromScore quy đổi đúng ngưỡng <30 / 30..69 / >=70', () => {
-    assert.equal(riskLevelFromScore(0), 'low');
-    assert.equal(riskLevelFromScore(29), 'low');
-    assert.equal(riskLevelFromScore(30), 'medium');
-    assert.equal(riskLevelFromScore(69), 'medium');
-    assert.equal(riskLevelFromScore(70), 'high');
-    assert.equal(riskLevelFromScore(100), 'high');
+describe('clarification.service: gợi ý câu hỏi kiểm chứng', () => {
+  test('chỉ giữ câu hỏi khi riskLevel là medium', () => {
+    const candidates = ['Em cho chị xin số hotline công ty nhé?'];
+    assert.deepEqual(buildSuggestedQuestions({ riskLevel: 'medium', candidates }), candidates);
+    assert.deepEqual(buildSuggestedQuestions({ riskLevel: 'low', candidates }), []);
+    assert.deepEqual(buildSuggestedQuestions({ riskLevel: 'high', candidates }), []);
   });
 
-  test('selectClarificationQuestions ưu tiên đúng theo việc làm và QR chuyển khoản', () => {
-    const jobQs = selectClarificationQuestions({
-      hasQrTransfer: false,
-      scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+  test('làm sạch khoảng trắng, bỏ câu rỗng / quá dài / sai kiểu / trùng và giới hạn 3 câu', () => {
+    const res = buildSuggestedQuestions({
+      riskLevel: 'medium',
+      candidates: [
+        '  Bên em có   văn phòng ở đâu vậy?  ',
+        'bên em có văn phòng ở đâu vậy?',
+        '',
+        42,
+        null,
+        'x'.repeat(MAX_QUESTION_LENGTH + 1),
+        'Sao phải chuyển vào tài khoản cá nhân vậy em?',
+        'Có hợp đồng gửi qua email công ty không em?',
+        'Câu thứ tư không được giữ?',
+      ],
     });
-    assert.deepEqual(
-      jobQs.map((q) => q.questionCode),
-      ['deposit_for_job', 'secret_or_urgent', 'contact_first']
-    );
-
-    const qrQs = selectClarificationQuestions({ hasQrTransfer: true, scamType: 'Khác' });
-    assert.deepEqual(
-      qrQs.map((q) => q.questionCode),
-      ['personal_account_for_org', 'contact_first', 'prior_verified_contact']
-    );
-  });
-
-  test('applyClarificationAnswers tính điểm kẹp biên 0..100 và sinh scoreChangeReason', () => {
-    const questions = selectClarificationQuestions({
-      scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-    });
-    const res = applyClarificationAnswers(45, questions, [
-      { questionCode: 'deposit_for_job', answer: 'yes' },
-      { questionCode: 'secret_or_urgent', answer: 'yes' },
-      { questionCode: 'contact_first', answer: 'yes' },
+    assert.deepEqual(res, [
+      'Bên em có văn phòng ở đâu vậy?',
+      'Sao phải chuyển vào tài khoản cá nhân vậy em?',
+      'Có hợp đồng gửi qua email công ty không em?',
     ]);
-    // 45 + 30 + 22 + 12 = 109 -> kẹp về 100
-    assert.equal(res.finalScore, 100);
-    assert.equal(res.riskLevel, 'high');
-    assert.equal(
-      res.scoreChangeReason,
-      'Điểm thay đổi từ 45 thành 100 dựa trên các câu trả lời xác minh của bạn.'
-    );
+  });
+
+  test('candidates không phải mảng thì trả mảng rỗng', () => {
+    assert.deepEqual(buildSuggestedQuestions({ riskLevel: 'medium', candidates: 'Bạn là ai?' }), []);
+    assert.deepEqual(buildSuggestedQuestions({ riskLevel: 'medium' }), []);
+    assert.deepEqual(buildSuggestedQuestions(), []);
   });
 });
+
+function mockLlm(result, captured = []) {
+  return {
+    analyzeConversation: async (input) => {
+      captured.push(input);
+      return {
+        riskScore: 45,
+        riskLevel: 'medium',
+        scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+        suspiciousSigns: [],
+        advice: ['Không nộp tiền trước'],
+        suggestedQuestions: [],
+        analysisSource: 'llm',
+        llmScore: 45,
+        heuristicScore: 25,
+        modelId: 'mock-model',
+        latencyMs: 120,
+        ...result,
+      };
+    },
+  };
+}
+
+const noRateLimit = (req, res, next) => next();
 
 describe('/api/scam-check endpoints (W3-2.1 & W3-3.1)', () => {
   test('POST /analyze trả 400 nếu cuộc trò chuyện chưa có tin nhắn', async () => {
@@ -123,7 +134,7 @@ describe('/api/scam-check endpoints (W3-2.1 & W3-3.1)', () => {
     assert.equal(res.body.code, 'NO_MESSAGES');
   });
 
-  test('POST /analyze lấy 5 tin đầu + 25 tin cuối khi > 30 tin, chỉ đánh dấu confirmed Blacklist, sinh câu hỏi khi medium', async () => {
+  test('POST /analyze lấy 5 tin đầu + 25 tin cuối khi > 30 tin, chỉ đánh dấu confirmed Blacklist, lưu câu hỏi gợi ý khi medium', async () => {
     const { user: me, token } = await createUser('demo_user');
     const { user: target } = await createUser('TuyenDung_CTV_Online');
     const conversationId = makeConversationId(me._id, target._id);
@@ -158,6 +169,10 @@ describe('/api/scam-check endpoints (W3-2.1 & W3-3.1)', () => {
             scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
             suspiciousSigns: [{ quote: 'Tin nhắn 1', explanation: 'Nghi vấn tuyển CTV' }],
             advice: ['Không nộp tiền trước'],
+            suggestedQuestions: [
+              'Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?',
+              'Sao phải ứng tiền trước mới được nhận đơn vậy chị?',
+            ],
             analysisSource: 'llm',
             llmScore: 45,
             heuristicScore: 25,
@@ -185,11 +200,97 @@ describe('/api/scam-check endpoints (W3-2.1 & W3-3.1)', () => {
     assert.equal(capturedInput.links[0].blacklistPending, true);
 
     assert.equal(res.body.riskLevel, 'medium');
-    assert.equal(res.body.clarificationQuestions.length, 3);
-    assert.equal(res.body.clarificationQuestions[0].questionCode, 'deposit_for_job');
+    assert.deepEqual(res.body.suggestedQuestions, [
+      'Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?',
+      'Sao phải ứng tiền trước mới được nhận đơn vậy chị?',
+    ]);
+    assert.equal(res.body.clarificationQuestions, undefined);
+    assert.equal(res.body.scoreChangeReason, undefined);
   });
 
-  test('POST /:checkId/clarify và /:checkId/feedback cập nhật đúng và chặn người lạ (404)', async () => {
+  test('POST /analyze không lưu câu hỏi gợi ý khi mức rủi ro cuối không phải medium', async () => {
+    const { user: me, token } = await createUser('demo_high');
+    const { user: target } = await createUser('target_high');
+    await Message.create({
+      conversationId: makeConversationId(me._id, target._id),
+      senderId: target._id,
+      receiverId: me._id,
+      content: 'Gửi mã OTP cho anh ngay',
+    });
+
+    const router = createScamCheckRouter({
+      llmClient: mockLlm({ riskScore: 88, riskLevel: 'high', suggestedQuestions: ['Anh là ai vậy?'] }),
+      rateLimiter: noRateLimit,
+    });
+    const res = await request(buildTestApp(router))
+      .post('/api/scam-check/analyze')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ targetUserId: String(target._id) });
+
+    assert.equal(res.status, 200);
+    assert.equal(res.body.riskLevel, 'high');
+    assert.deepEqual(res.body.suggestedQuestions, []);
+  });
+
+  test('Kiểm tra lại đọc lại hội thoại mới nhất: câu hỏi kiểm chứng và câu trả lời của đối phương nằm cuối, đúng vai', async () => {
+    const { user: me, token } = await createUser('demo_recheck');
+    const { user: target } = await createUser('TuyenDung_Recheck');
+    const conversationId = makeConversationId(me._id, target._id);
+    const at = new Date(2026, 10, 28, 9, 0, 0);
+    const msg = (from, content, createdAt = at) => ({
+      conversationId,
+      senderId: from._id,
+      receiverId: from === me ? target._id : me._id,
+      content,
+      createdAt,
+    });
+    // Hai tin đầu cùng mốc thời gian: thứ tự phải giữ theo _id (thứ tự gửi).
+    await Message.insertMany([msg(target, 'Bên chị tuyển CTV, ứng trước 200k nhé'), msg(me, 'Dạ việc gì vậy chị?')]);
+
+    const captured = [];
+    const router = createScamCheckRouter({
+      llmClient: mockLlm({ suggestedQuestions: ['Chị cho em xin tên công ty nhé?'] }, captured),
+      rateLimiter: noRateLimit,
+    });
+    const testApp = buildTestApp(router);
+    const analyze = () =>
+      request(testApp)
+        .post('/api/scam-check/analyze')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ targetUserId: String(target._id) });
+
+    const first = await analyze();
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.suggestedQuestions, ['Chị cho em xin tên công ty nhé?']);
+    assert.deepEqual(
+      captured[0].messages.map((m) => [m.sender, m.text]),
+      [
+        ['target', 'Bên chị tuyển CTV, ứng trước 200k nhé'],
+        ['user', 'Dạ việc gì vậy chị?'],
+      ]
+    );
+
+    // Người dùng gửi câu hỏi gợi ý, đối phương trả lời, rồi người dùng bấm "Kiểm tra lừa đảo" lại.
+    await Message.insertMany([
+      msg(me, 'Chị cho em xin tên công ty nhé?', new Date(2026, 10, 28, 9, 5, 0)),
+      msg(target, 'Em cứ chuyển trước đi, hỏi nhiều làm gì', new Date(2026, 10, 28, 9, 6, 0)),
+    ]);
+    const second = await analyze();
+    assert.equal(second.status, 200);
+    assert.notEqual(second.body._id, first.body._id);
+    assert.deepEqual(
+      captured[1].messages.map((m) => [m.sender, m.text]),
+      [
+        ['target', 'Bên chị tuyển CTV, ứng trước 200k nhé'],
+        ['user', 'Dạ việc gì vậy chị?'],
+        ['user', 'Chị cho em xin tên công ty nhé?'],
+        ['target', 'Em cứ chuyển trước đi, hỏi nhiều làm gì'],
+      ]
+    );
+    assert.equal(await ScamCheck.countDocuments({ requesterId: me._id }), 2);
+  });
+
+  test('POST /:checkId/clarify đã gỡ bỏ (404); /:checkId/feedback cập nhật đúng và chặn người lạ (404)', async () => {
     const { user: me, token } = await createUser('requester');
     const { user: other, token: otherToken } = await createUser('stranger');
     const { user: target } = await createUser('target_u');
@@ -202,39 +303,26 @@ describe('/api/scam-check endpoints (W3-2.1 & W3-3.1)', () => {
       finalScore: 50,
       riskLevel: 'medium',
       scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-      clarificationQuestions: selectClarificationQuestions({
-        scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-      }),
+      suggestedQuestions: ['Chị cho em xin tên công ty nhé?'],
     });
 
-    // Người khác gọi clarify hoặc feedback -> 404
-    const foreignClarify = await request(app)
+    // Endpoint chấm điểm theo câu trả lời Có/Không cũ không còn tồn tại.
+    const clarifyRes = await request(app)
       .post(`/api/scam-check/${check._id}/clarify`)
-      .set('Authorization', `Bearer ${otherToken}`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ answers: [{ questionCode: 'deposit_for_job', answer: 'yes' }] });
-    assert.equal(foreignClarify.status, 404);
+    assert.equal(clarifyRes.status, 404);
+    assert.equal(clarifyRes.body.code, 'NOT_FOUND');
+    const unchanged = await ScamCheck.findById(check._id).lean();
+    assert.equal(unchanged.finalScore, 50);
+    assert.equal(unchanged.riskLevel, 'medium');
 
+    // Người khác gửi feedback -> 404
     const foreignFeedback = await request(app)
       .post(`/api/scam-check/${check._id}/feedback`)
       .set('Authorization', `Bearer ${otherToken}`)
       .send({ feedback: 'accurate' });
     assert.equal(foreignFeedback.status, 404);
-
-    // Chủ sở hữu trả lời clarify: 50 + 30 - 5 + 4 = 79 -> high
-    const clarifyRes = await request(app)
-      .post(`/api/scam-check/${check._id}/clarify`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        answers: [
-          { questionCode: 'deposit_for_job', answer: 'yes' },
-          { questionCode: 'secret_or_urgent', answer: 'no' },
-          { questionCode: 'contact_first', answer: 'unsure' },
-        ],
-      });
-    assert.equal(clarifyRes.status, 200);
-    assert.equal(clarifyRes.body.finalScore, 79);
-    assert.equal(clarifyRes.body.riskLevel, 'high');
-    assert.match(clarifyRes.body.scoreChangeReason, /50 thành 79/);
 
     // Chủ sở hữu gửi feedback
     const fbRes = await request(app)

@@ -51,8 +51,11 @@ export default function ChatWindow({
   const [draft, setDraft] = useState('');
   const [uploading, setUploading] = useState(false);
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  // Tăng mỗi lần điền câu hỏi gợi ý của AI vào ô nhập, để effect focus chạy sau khi draft đã cập nhật.
+  const [draftFocusRequest, setDraftFocusRequest] = useState(0);
   const listRef = useRef(null);
   const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
   // true khi người dùng đang ở gần đáy danh sách: lúc đó tin mới mới tự kéo khung xuống.
   const stickToBottomRef = useRef(true);
   const prevLastIdRef = useRef(null);
@@ -103,6 +106,23 @@ export default function ChatWindow({
       setHasNewBelow(true);
     }
   }, [messages, lastId, lastMessage, currentUserId, scrollToBottom]);
+
+  useEffect(() => {
+    if (draftFocusRequest === 0) return;
+    const textarea = textareaRef.current;
+    if (!textarea || textarea.disabled) return;
+    textarea.focus();
+    const end = textarea.value.length;
+    textarea.setSelectionRange(end, end);
+  }, [draftFocusRequest]);
+
+  // Điền câu hỏi kiểm chứng AI gợi ý vào ô nhập (thay nội dung đang soạn) để người dùng sửa nhẹ hoặc gửi ngay.
+  function handleUseQuestion(question) {
+    const text = String(question ?? '').trim().slice(0, MAX_CONTENT_LENGTH);
+    if (!text) return;
+    setDraft(text);
+    setDraftFocusRequest((count) => count + 1);
+  }
 
   function handleScroll() {
     const list = listRef.current;
@@ -247,13 +267,18 @@ export default function ChatWindow({
 
         {/* Màn hình nhỏ: 3 nút an toàn xuống hàng riêng, tự xuống dòng nếu vẫn chật. */}
         <div className="w-full md:ml-auto md:w-auto">
-          <ChatSafetyActions targetUser={safetyTarget} messages={messages} onBlockChange={onBlockChange} />
+          <ChatSafetyActions
+            targetUser={safetyTarget}
+            messages={messages}
+            onBlockChange={onBlockChange}
+            onUseQuestion={isBlocked ? undefined : handleUseQuestion}
+          />
         </div>
       </header>
 
       <FlaggedBanner user={selectedUser} />
 
-      <div className="relative min-h-0 flex-1 bg-slate-50">
+      <div className="bg-chat-pattern relative min-h-0 flex-1">
         <div
           ref={listRef}
           onScroll={handleScroll}
@@ -331,6 +356,7 @@ export default function ChatWindow({
         <div className="min-w-0 flex-1">
           {/* Chữ 16px trên mobile để iOS không tự phóng to trang khi chạm vào ô nhập. */}
           <textarea
+            ref={textareaRef}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}

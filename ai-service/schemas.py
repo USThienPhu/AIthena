@@ -1,7 +1,7 @@
 """Pydantic schemas cho ai-service (docs/aws-llm-service-spec.md mục 2)."""
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 # Giữ khớp với backend/src/config/scamTypes.js
 SCAM_TYPES = [
@@ -69,6 +69,16 @@ class AnalyzeResponse(BaseModel):
     scam_type: str
     suspicious_signs: list[SuspiciousSign] = []
     advice: list[str] = []
+    # 1–3 câu hỏi người dùng có thể nhắn cho đối phương để kiểm chứng (chỉ khi risk_score 30–69).
+    suggested_questions: list[str] = []
+
+    @field_validator("suggested_questions", mode="before")
+    @classmethod
+    def _lenient_questions(cls, value):
+        # Trường phụ: sai kiểu thì bỏ qua, không làm hỏng cả kết quả phân tích.
+        if not isinstance(value, list):
+            return []
+        return [v for v in value if isinstance(v, str)]
 
 
 class AnalyzeResult(AnalyzeResponse):

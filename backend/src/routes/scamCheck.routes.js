@@ -8,13 +8,11 @@ const ScamCheck = require('../models/ScamCheck');
 const { authMiddleware } = require('../middlewares/auth');
 const { scamCheckRateLimit } = require('../middlewares/rateLimit');
 const { makeConversationId } = require('../utils/conversation');
-const {
-  riskLevelFromScore,
-  selectClarificationQuestions,
-  applyClarificationAnswers,
-} = require('../services/clarification.service');
+const { buildSuggestedQuestions } = require('../services/clarification.service');
 const defaultLinkAnalyzer = require('../services/linkAnalyzer.service');
 const defaultLlmClient = require('../services/llmClient.service');
+
+const { riskLevelFromScore } = defaultLlmClient;
 
 const SUSPICIOUS_TLDS = ['.xyz', '.top', '.tk', '.ml', '.ga', '.cf', '.vip', '.cc'];
 const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'bom.so'];
@@ -115,12 +113,21 @@ async function fallbackAnalyzeConversation(input) {
     scamType: score >= 70 ? 'Link giả mạo (phishing)' : score >= 30 ? 'Lừa đảo tuyển cộng tác viên / việc làm' : 'Chưa xác định',
     suspiciousSigns,
     advice,
+    suggestedQuestions: [],
     analysisSource: 'heuristic',
     llmScore: null,
     heuristicScore: score,
     modelId: '',
     latencyMs: 0,
   };
+}
+
+function compareChronologically(a, b) {
+  const byTime = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  if (byTime !== 0) return byTime;
+  const idA = String(a._id);
+  const idB = String(b._id);
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
 }
 
 function createScamCheckRouter(deps = {}) {
@@ -162,21 +169,22 @@ function createScamCheckRouter(deps = {}) {
         });
       }
 
+      // Mỗi lần kiểm tra đều đọc lại tin mới nhất từ DB (LLM không nhớ lần trước), nên khi người dùng
+      // kiểm tra lại, câu hỏi kiểm chứng vừa gửi và câu trả lời của đối phương luôn nằm cuối payload.
+      // Sắp theo createdAt rồi _id để các tin cùng mốc thời gian vẫn giữ đúng thứ tự gửi.
       let rawMessages;
       if (totalMessages <= 30) {
-        rawMessages = await Message.find({ conversationId }).sort({ createdAt: 1 }).lean();
+        rawMessages = await Message.find({ conversationId }).sort({ createdAt: 1, _id: 1 }).lean();
       } else {
         const [firstFive, lastTwentyFive] = await Promise.all([
-          Message.find({ conversationId }).sort({ createdAt: 1 }).limit(5).lean(),
-          Message.find({ conversationId }).sort({ createdAt: -1 }).limit(25).lean(),
+          Message.find({ conversationId }).sort({ createdAt: 1, _id: 1 }).limit(5).lean(),
+          Message.find({ conversationId }).sort({ createdAt: -1, _id: -1 }).limit(25).lean(),
         ]);
         const deduped = new Map();
         for (const msg of [...firstFive, ...lastTwentyFive.reverse()]) {
           deduped.set(String(msg._id), msg);
         }
-        rawMessages = [...deduped.values()].sort(
-          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-        );
+        rawMessages = [...deduped.values()].sort(compareChronologically);
       }
 
       const messages = rawMessages.map((msg) => ({
@@ -272,13 +280,7 @@ function createScamCheckRouter(deps = {}) {
       const initialScore = Math.max(0, Math.min(100, Math.round(Number(analysis.riskScore) || 0)));
       const riskLevel = riskLevelFromScore(initialScore);
       const scamType = analysis.scamType || 'Chưa xác định';
-      const clarificationQuestions =
-        riskLevel === 'medium'
-          ? selectClarificationQuestions({
-              hasQrTransfer: qrTransfers.length > 0,
-              scamType,
-            })
-          : [];
+      const suggestedQuestions = buildSuggestedQuestions({ riskLevel, candidates: analysis.suggestedQuestions });
 
       const created = await ScamCheck.create({
         requesterId: req.user.id,
@@ -290,7 +292,7 @@ function createScamCheckRouter(deps = {}) {
         scamType,
         suspiciousSigns: Array.isArray(analysis.suspiciousSigns) ? analysis.suspiciousSigns : [],
         advice: Array.isArray(analysis.advice) ? analysis.advice : [],
-        clarificationQuestions,
+        suggestedQuestions,
         analysisSource: analysis.analysisSource === 'heuristic' ? 'heuristic' : 'llm',
         llmScore: analysis.llmScore ?? null,
         heuristicScore: analysis.heuristicScore ?? 0,
@@ -299,61 +301,6 @@ function createScamCheckRouter(deps = {}) {
       });
 
       return res.status(200).json(created);
-    } catch (err) {
-      return next(err);
-    }
-  });
-
-  router.post('/:checkId/clarify', authMiddleware, async (req, res, next) => {
-    try {
-      const { checkId } = req.params;
-      if (!mongoose.isValidObjectId(checkId)) {
-        return res.status(400).json({ message: 'Mã lượt kiểm tra không hợp lệ.', code: 'INVALID_CHECK_ID' });
-      }
-
-      const { answers } = req.body ?? {};
-      if (!Array.isArray(answers) || answers.length === 0) {
-        return res.status(400).json({ message: 'Vui lòng gửi câu trả lời làm rõ.', code: 'INVALID_ANSWERS' });
-      }
-
-      const hasInvalidFormat = answers.some(
-        (item) =>
-          !item ||
-          typeof item.questionCode !== 'string' ||
-          !['yes', 'no', 'unsure'].includes(item.answer)
-      );
-      if (hasInvalidFormat) {
-        return res.status(400).json({ message: 'Định dạng câu trả lời không hợp lệ.', code: 'INVALID_ANSWERS' });
-      }
-
-      const check = await ScamCheck.findOne({ _id: checkId, requesterId: req.user.id });
-      if (!check) {
-        return res.status(404).json({ message: 'Không tìm thấy kết quả kiểm tra.', code: 'SCAM_CHECK_NOT_FOUND' });
-      }
-
-      if (!check.clarificationQuestions || check.clarificationQuestions.length === 0) {
-        return res.status(400).json({
-          message: 'Lượt kiểm tra này không có câu hỏi làm rõ.',
-          code: 'NO_CLARIFICATION_QUESTIONS',
-        });
-      }
-
-      const validCodes = new Set(check.clarificationQuestions.map((q) => q.questionCode));
-      if (!answers.some((item) => validCodes.has(item.questionCode))) {
-        return res.status(400).json({
-          message: 'Không có câu trả lời nào khớp với bộ câu hỏi.',
-          code: 'INVALID_ANSWERS',
-        });
-      }
-
-      const updated = applyClarificationAnswers(check.initialScore, check.clarificationQuestions, answers);
-      check.clarificationQuestions = updated.updatedQuestions;
-      check.finalScore = updated.finalScore;
-      check.riskLevel = updated.riskLevel;
-      check.scoreChangeReason = updated.scoreChangeReason;
-      await check.save();
-
-      return res.status(200).json(check);
     } catch (err) {
       return next(err);
     }

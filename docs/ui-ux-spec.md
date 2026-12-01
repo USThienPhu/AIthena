@@ -30,7 +30,7 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
 
 ### 3.1. `Navbar.jsx` (Dùng chung cho các trang đã đăng nhập)
 - Chiều cao cố định `h-14`, nền `bg-white border-b border-slate-200`.
-- Trái: Logo **AegisAI** (màu `#D82D8B`) + icon khiên bảo vệ.
+- Trái: Logo SVG (`components/Logo.jsx`: khiên hồng chứa trái đào, vòng quỹ đạo, ngôi sao; flat art, không gradient) + chữ **AegisAI** (màu `#D82D8B`). Favicon dùng cùng hình vẽ tại `frontend/public/favicon.svg`.
 - Giữa: 3–4 link điều hướng (**Tin nhắn**, **Lịch sử**, **Mẹo an toàn**, và **Quản trị** chỉ hiện khi `user.role === 'admin'`).
 - Phải: Tên `user.username` + nút **Đăng xuất**.
 
@@ -51,7 +51,15 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
 - **Thân Modal:**
   - Danh sách `suspiciousSigns`: mỗi mục hiển thị trích dẫn tin nhắn (`quote`) in nghiêng trong khung xám + giải thích (`explanation`).
   - Danh sách `advice`: các gạch đầu dòng hành động cụ thể.
-  - Nếu `riskLevel === 'medium'` và chưa trả lời câu hỏi -> nhúng `ClarificationStepper.jsx` (hiển thị tối đa 3 câu, mỗi câu 3 nút bấm: `Có` | `Không` | `Không chắc`). Sau khi bấm Gửi -> hiển thị `scoreChangeReason` và cập nhật điểm/màu ngay tại chỗ.
+  - Nếu `riskLevel === 'medium'` và `suggestedQuestions` có ít nhất 1 câu → nhúng `ClarificationStepper.jsx`, hiển thị khối **"Gợi ý câu hỏi kiểm chứng đối phương"** (nền `bg-risk-medium-bg`, viền `border-risk-medium-border`):
+    - Hướng dẫn ngay dưới tiêu đề: *"Chọn một câu hỏi để nhắn cho đối phương. Sau khi họ trả lời, hãy bấm “Kiểm tra lừa đảo” lại để AI đánh giá chính xác hơn."*
+    - Danh sách tối đa 3 câu hỏi do AI sinh theo ngữ cảnh hội thoại. Mỗi câu nằm trong thẻ trắng, kèm 2 nút (vùng chạm tối thiểu 44×44px):
+      1. **"Điền vào ô chat"** (nút nhấn nhẹ `bg-brand-soft text-brand-hover border-brand-border`, icon `PencilLine`): đóng `ScamResultModal`, điền câu hỏi vào ô nhập tin nhắn của `ChatWindow` (thay nội dung đang soạn), focus ô nhập và đặt con trỏ ở cuối. Hệ thống **không** tự gửi tin; người dùng sửa nhẹ hoặc bấm Gửi.
+      2. Nút icon **"Sao chép"** (icon `Copy`, `aria-label` chứa nội dung câu hỏi): ghi câu hỏi vào clipboard, đổi icon thành dấu tích (`Check`) trong 2 giây và thông báo cho trình đọc màn hình. Clipboard lỗi → hiện dòng lỗi *"Không thể sao chép tự động. Hãy chọn câu hỏi và sao chép thủ công."*
+    - Khi cuộc trò chuyện bị chặn (ô nhập bị khóa), `ChatWindow` không truyền `onUseQuestion` nên chỉ còn nút **"Sao chép"**.
+    - Mức `low` / `high`, hoặc `medium` nhưng không có câu hỏi (AI lỗi, đang dùng bộ lọc kỹ thuật) → không hiện khối này.
+    - Không còn nút `Có` / `Không` / `Không chắc`, nút `Gửi câu trả lời xác minh` và dòng `scoreChangeReason`. Điểm chỉ thay đổi khi người dùng bấm **"Kiểm tra lừa đảo"** lại (tạo lượt kiểm tra mới, xem `ai-scam-detection-spec.md` mục 3.3).
+  - **Luồng dữ liệu:** `ChatWindow` truyền `onUseQuestion` → `ChatSafetyActions` (đóng modal rồi gọi `onUseQuestion(question)`) → `ScamResultModal` → `ClarificationStepper`.
 - **Footer Modal:**
   - Dòng lưu ý bắt buộc (`text-xs text-slate-500`): *"Lưu ý: Kết quả chỉ mang tính tham khảo của AI, không thay thế kết luận của cơ quan chức năng hoặc ngân hàng."*
   - Nếu `riskLevel === 'high'`: Hiện nút **"Chặn & Báo cáo ngay"** và nút **"Tôi đã kiểm tra và vẫn muốn tiếp tục"** (bị `disabled` trong 3 giây đầu kèm đếm ngược `3s... 2s... 1s...`).

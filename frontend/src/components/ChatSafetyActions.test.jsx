@@ -27,37 +27,74 @@ describe('FlaggedBanner', () => {
   });
 });
 
-describe('ClarificationStepper', () => {
+describe('ClarificationStepper (gợi ý câu hỏi kiểm chứng đối phương)', () => {
   const questions = [
-    { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
-    { questionCode: 'secret_or_urgent', questionText: 'Họ có yêu cầu giữ bí mật không?' },
-    { questionCode: 'contact_first', questionText: 'Đối phương liên hệ trước phải không?' },
+    'Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?',
+    'Sao phải ứng tiền trước mới được nhận đơn vậy chị?',
+    'Bên mình có hợp đồng gửi qua email công ty không chị?',
+    'Câu thứ tư không được hiển thị?',
   ];
 
-  it('yêu cầu trả lời đủ các câu hỏi trước khi gửi và trả về đúng mảng answers', async () => {
-    const onSubmit = vi.fn();
-    render(<ClarificationStepper questions={questions} onSubmit={onSubmit} />);
+  function mockClipboard(writeText) {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  }
 
-    const submitBtn = screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' });
-    expect(submitBtn).toBeDisabled();
+  it('hiển thị tối đa 3 câu kèm hướng dẫn kiểm tra lại, không còn nút Có / Không / Không chắc', () => {
+    render(<ClarificationStepper questions={questions} onUseQuestion={vi.fn()} />);
 
-    const yesButtons = screen.getAllByRole('button', { name: 'Có' });
-    const noButtons = screen.getAllByRole('button', { name: 'Không' });
-    const unsureButtons = screen.getAllByRole('button', { name: 'Không chắc' });
+    expect(screen.getByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' })).toBeInTheDocument();
+    expect(screen.getByText(/Chọn một câu hỏi để nhắn cho đối phương\. Sau khi họ trả lời, hãy bấm/)).toHaveTextContent(
+      'Kiểm tra lừa đảo” lại để AI đánh giá chính xác hơn.'
+    );
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText('Câu thứ tư không được hiển thị?')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Điền vào ô chat/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Có' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Không chắc' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gửi câu trả lời xác minh' })).not.toBeInTheDocument();
+  });
 
-    await userEvent.click(yesButtons[0]);
-    await userEvent.click(noButtons[1]);
-    expect(submitBtn).toBeDisabled();
+  it('bấm "Điền vào ô chat" trả về đúng nội dung câu hỏi', async () => {
+    const onUseQuestion = vi.fn();
+    render(<ClarificationStepper questions={questions} onUseQuestion={onUseQuestion} />);
 
-    await userEvent.click(unsureButtons[2]);
-    expect(submitBtn).toBeEnabled();
+    await userEvent.click(screen.getAllByRole('button', { name: /^Điền vào ô chat/ })[1]);
 
-    await userEvent.click(submitBtn);
-    expect(onSubmit).toHaveBeenCalledWith([
-      { questionCode: 'deposit_for_job', answer: 'yes' },
-      { questionCode: 'secret_or_urgent', answer: 'no' },
-      { questionCode: 'contact_first', answer: 'unsure' },
-    ]);
+    expect(onUseQuestion).toHaveBeenCalledWith('Sao phải ứng tiền trước mới được nhận đơn vậy chị?');
+  });
+
+  it('nút Sao chép ghi câu hỏi vào clipboard và báo đã sao chép', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    mockClipboard(writeText);
+    render(<ClarificationStepper questions={questions} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^Sao chép:/ })[0]);
+    });
+
+    expect(writeText).toHaveBeenCalledWith(questions[0]);
+    expect(screen.getByRole('button', { name: `Đã sao chép: ${questions[0]}` })).toBeInTheDocument();
+    expect(screen.getByText('Đã sao chép câu hỏi.')).toBeInTheDocument();
+  });
+
+  it('sao chép thất bại thì hướng dẫn sao chép thủ công', async () => {
+    mockClipboard(vi.fn().mockRejectedValue(new Error('denied')));
+    render(<ClarificationStepper questions={questions} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /^Sao chép:/ })[0]);
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Không thể sao chép tự động.');
+  });
+
+  it('không có onUseQuestion thì ẩn nút "Điền vào ô chat"; không có câu hỏi thì không hiện gì', () => {
+    const { rerender, container } = render(<ClarificationStepper questions={questions} />);
+    expect(screen.queryByRole('button', { name: /^Điền vào ô chat/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Sao chép:/ })).toHaveLength(3);
+
+    rerender(<ClarificationStepper questions={['', '   ']} onUseQuestion={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -70,15 +107,16 @@ describe('ScamResultModal', () => {
     scamType: 'Không phát hiện dấu hiệu lừa đảo',
     suspiciousSigns: [],
     advice: ['Kiểm tra kỹ tên người nhận trước khi chuyển tiền.'],
-    clarificationQuestions: [],
+    suggestedQuestions: [],
     userFeedback: null,
   };
 
-  it('hiển thị đúng mức Thấp, Trung bình kèm ClarificationStepper, và lưu ý tham khảo AI', () => {
+  it('hiển thị đúng mức Thấp, Trung bình kèm gợi ý câu hỏi kiểm chứng, và lưu ý tham khảo AI', () => {
     const { rerender } = render(<ScamResultModal isOpen result={baseResult} onClose={vi.fn()} />);
     expect(screen.getByText('Mức rủi ro: Thấp')).toBeInTheDocument();
     expect(screen.getByText('15/100')).toBeInTheDocument();
     expect(screen.getByText(/Kết quả chỉ mang tính tham khảo của AI/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' })).not.toBeInTheDocument();
 
     rerender(
       <ScamResultModal
@@ -89,17 +127,30 @@ describe('ScamResultModal', () => {
           finalScore: 52,
           riskLevel: 'medium',
           analysisSource: 'heuristic',
-          clarificationQuestions: [
-            { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
-          ],
+          suggestedQuestions: ['Chị cho em xin tên công ty nhé?'],
         }}
-        onSubmitClarification={vi.fn()}
+        onUseQuestion={vi.fn()}
         onClose={vi.fn()}
       />
     );
     expect(screen.getByText('Mức rủi ro: Trung bình')).toBeInTheDocument();
     expect(screen.getByText(/Hệ thống AI đang bận, đây là đánh giá nhanh từ bộ lọc kỹ thuật/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' })).toBeInTheDocument();
+    expect(screen.getByText('Chị cho em xin tên công ty nhé?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Điền vào ô chat/ })).toBeInTheDocument();
+  });
+
+  it('mức Cao không hiện gợi ý câu hỏi dù dữ liệu có câu hỏi', () => {
+    render(
+      <ScamResultModal
+        isOpen
+        result={{ ...baseResult, finalScore: 85, riskLevel: 'high', suggestedQuestions: ['Anh là ai vậy?'] }}
+        onUseQuestion={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Anh là ai vậy?')).not.toBeInTheDocument();
   });
 
   it('khóa nút "Tôi đã kiểm tra và vẫn muốn tiếp tục" trong 3 giây khi rủi ro Cao', () => {
@@ -194,58 +245,30 @@ describe('ReportModal', () => {
 });
 
 describe('ChatSafetyActions (tích hợp API thật & ToastContext)', () => {
-  it('bắt buộc qua PrivacyConfirmModal, gọi /scam-check/analyze, trả lời /clarify và gửi /feedback', async () => {
+  it('bắt buộc qua PrivacyConfirmModal, gọi /scam-check/analyze, gửi /feedback; "Điền vào ô chat" đóng modal và trả câu hỏi', async () => {
+    const mediumResult = {
+      _id: 'check-1',
+      initialScore: 50,
+      finalScore: 50,
+      riskLevel: 'medium',
+      scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
+      suspiciousSigns: [{ quote: 'Ứng trước tiền', explanation: 'Nghi vấn CTV' }],
+      advice: ['Không nạp tiền trước.'],
+      suggestedQuestions: ['Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?'],
+      userFeedback: null,
+    };
     const calls = mockApi({
-      'POST /scam-check/analyze': () => ({
-        data: {
-          _id: 'check-1',
-          initialScore: 50,
-          finalScore: 50,
-          riskLevel: 'medium',
-          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-          suspiciousSigns: [{ quote: 'Ứng trước tiền', explanation: 'Nghi vấn CTV' }],
-          advice: ['Không nạp tiền trước.'],
-          clarificationQuestions: [
-            { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?' },
-          ],
-          userFeedback: null,
-        },
-      }),
-      'POST /scam-check/check-1/clarify': () => ({
-        data: {
-          _id: 'check-1',
-          initialScore: 50,
-          finalScore: 80,
-          riskLevel: 'high',
-          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-          suspiciousSigns: [{ quote: 'Ứng trước tiền', explanation: 'Nghi vấn CTV' }],
-          advice: ['Không nạp tiền trước.'],
-          clarificationQuestions: [
-            { questionCode: 'deposit_for_job', questionText: 'Bạn có phải nạp tiền trước không?', answer: 'yes', scoreDelta: 30 },
-          ],
-          scoreChangeReason: 'Điểm thay đổi từ 50 thành 80 dựa trên các câu trả lời xác minh của bạn.',
-          userFeedback: null,
-        },
-      }),
-      'POST /scam-check/check-1/feedback': () => ({
-        data: {
-          _id: 'check-1',
-          initialScore: 50,
-          finalScore: 80,
-          riskLevel: 'high',
-          scamType: 'Lừa đảo tuyển cộng tác viên / việc làm',
-          suspiciousSigns: [],
-          advice: [],
-          scoreChangeReason: 'Điểm thay đổi từ 50 thành 80 dựa trên các câu trả lời xác minh của bạn.',
-          userFeedback: 'accurate',
-        },
-      }),
+      'POST /scam-check/analyze': () => ({ data: mediumResult }),
+      'POST /scam-check/check-1/feedback': () => ({ data: { ...mediumResult, userFeedback: 'accurate' } }),
     });
+    const onUseQuestion = vi.fn();
 
     const targetUser = { id: 'u2', username: 'TuyenDung_CTV_Online', isFlagged: false, isBlockedByMe: false };
     const messages = [{ _id: 'm1', content: 'Ứng trước tiền nhận hoa hồng' }];
 
-    render(<ChatSafetyActions targetUser={targetUser} messages={messages} />, { wrapper: ToastProvider });
+    render(<ChatSafetyActions targetUser={targetUser} messages={messages} onUseQuestion={onUseQuestion} />, {
+      wrapper: ToastProvider,
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'Kiểm tra lừa đảo' }));
     expect(screen.getByRole('heading', { name: 'Xác nhận kiểm tra lừa đảo bằng AI' })).toBeInTheDocument();
@@ -253,15 +276,16 @@ describe('ChatSafetyActions (tích hợp API thật & ToastContext)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     expect(await screen.findByText('Mức rủi ro: Trung bình')).toBeInTheDocument();
     expect(calls[0].body).toEqual({ targetUserId: 'u2' });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Có' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi câu trả lời xác minh' }));
-
-    expect(await screen.findByText('Mức rủi ro: Cao')).toBeInTheDocument();
-    expect(screen.getByText(/Điểm thay đổi từ 50 thành 80/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gợi ý câu hỏi kiểm chứng đối phương' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Đúng' }));
     await waitFor(() => expect(calls.map((c) => c.key)).toContain('POST /scam-check/check-1/feedback'));
+
+    await userEvent.click(screen.getByRole('button', { name: /^Điền vào ô chat/ }));
+
+    expect(onUseQuestion).toHaveBeenCalledWith('Chị cho em xin tên công ty và số hotline để em gọi xác nhận trước nhé?');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(calls.map((c) => c.key)).toEqual(['POST /scam-check/analyze', 'POST /scam-check/check-1/feedback']);
   });
 
   it('gọi POST/DELETE /blocks trước khi gọi onBlockChange và hiện toast dùng chung', async () => {

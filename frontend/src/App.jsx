@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
-import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
+import { AdminRoute, ProtectedRoute, PublicOnlyRoute, UserRoute } from './components/RouteGuards';
 import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
 import NetworkStatusToasts from './components/NetworkStatusToasts';
@@ -51,9 +51,11 @@ export function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<ChatPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/tips" element={<TipsPage />} />
+          <Route element={<UserRoute />}>
+            <Route path="/" element={<ChatPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/tips" element={<TipsPage />} />
+          </Route>
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminPage />} />
           </Route>

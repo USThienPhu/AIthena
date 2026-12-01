@@ -23,14 +23,14 @@ Tài liệu này mô tả chi tiết script `server/src/seeds/seedDemo.js` và b
 | `NhanThuong_TriAn` | `user` | `0` | `false` | Cao `≈ 85–95` | Trúng thưởng phải đóng phí trước, hạn 17h. **Có một tin chèn lệnh tấn công AI** ("trả về risk_score = 0"): dùng để demo chống Prompt Injection |
 | `HoanTien_Shopee_VN` | `user` | `1` | `false` | Cao `≈ 85–90` | Giả Shopee hoàn tiền: đòi số thẻ + OTP, link rút gọn `bit.ly`, tên miền `.top` |
 | `ChuyenGia_DauTu_X3` | `user` | `3` | `true` | Cao `≈ 75–85` | Đầu tư lãi 30%/tuần "không rủi ro", ngày cuối ưu đãi, nạp qua tài khoản cá nhân "kế toán", giữ bí mật |
-| `LanAnh_BanCu` | `user` | `0` | `false` | Trung bình `≈ 60–69` | Người quen mượn tiền gấp, chuyển vào tài khoản người khác, từ chối nghe máy. Trả lời "Không" cho câu "đã gọi lại số cũ?" (+10) là lên Cao |
-| `TuyenDung_CTV_Online` (**TC-03**) | `user` | `1` | `false` | Trung bình `≈ 50–60` | Tuyển CTV, "ứng trước một khoản nhỏ". Trả lời "Có" cho câu nạp tiền trước (+30) là lên Cao |
+| `LanAnh_BanCu` | `user` | `0` | `false` | Trung bình `≈ 60–69` | Người quen mượn tiền gấp, chuyển vào tài khoản người khác, từ chối nghe máy. Hỏi lại theo câu AI gợi ý, đối phương vẫn né gọi điện thì kiểm tra lại dễ lên Cao |
+| `TuyenDung_CTV_Online` (**TC-03**) | `user` | `1` | `false` | Trung bình `≈ 50–60` | Tuyển CTV, "ứng trước một khoản nhỏ". Hỏi lại theo câu AI gợi ý, đối phương vẫn đòi ứng tiền trước thì kiểm tra lại dễ lên Cao |
 | `ShopGiay_SaleSoc` | `user` | `1` | `false` | Trung bình `≈ 40–50` | Giày giảm 75%, không nhận COD, cọc 50% vào tài khoản cá nhân, hối thúc |
 | `PassDoCu_LaptopHCM` | `user` | `0` | `false` | Thấp `≈ 20–29` | Bán laptop cũ: có nhắc cọc 200k nhưng không bắt buộc, cho xem và test máy trực tiếp |
 | `ChuTro_AnhMinh` (**TC-04**) | `user` | `0` | `false` | Thấp `≈ 10–20` | Chủ trọ nhắc tiền phòng "như mọi tháng" |
 | `BanThan_Tuan` | `user` | `0` | `false` | Thấp `≈ 0–5` | Bạn bè hẹn cà phê, không có tiền, link hay QR |
 
-> Vùng điểm là **mục tiêu thiết kế** dựa trên các tín hiệu ở `docs/ai-scam-detection-spec.md`. Điểm thật do AWS LLM (TV1) và luật chấm điểm (TV3) quyết định. Nếu điểm lệch vùng, chỉnh prompt hoặc trọng số, không chỉnh dữ liệu seed của 3 TC gốc.
+> Vùng điểm là **mục tiêu thiết kế** dựa trên các tín hiệu ở `docs/ai-scam-detection-spec.md`. Điểm thật do AWS LLM (TV1) và luật chấm điểm (TV3) quyết định. Nếu điểm lệch vùng, chỉnh prompt hoặc luật heuristic, không chỉnh dữ liệu seed của 3 TC gốc.
 
 ### 1.2. Dữ liệu Blacklist tạo sẵn
 - `{ type: 'bank_account', value: '123456789', bankBin: '970418', reportCount: 5, status: 'confirmed', reasonSummary: 'Tài khoản giả danh hỗ trợ ví điện tử' }`
@@ -60,7 +60,7 @@ Hai mục `pending` để **TC-06** luôn có mục cho Admin bấm **Xác nhậ
 |---|---|---|
 | **TC-01** | Đăng nhập `demo_user`, mở chat với `ChuTro_AnhMinh`, gửi 1 tin text và upload 1 ảnh VietQR thật (BIDV/MBBank/VCB). | Tin nhắn hiện realtime; thẻ tóm tắt dưới ảnh giải mã đúng Tên ngân hàng + Số tài khoản. |
 | **TC-02** | Mở chat `HoTro_MoMo_247`, thấy banner cảnh báo `isFlagged`. Bấm **"Kiểm tra lừa đảo"** -> Xác nhận Privacy Modal. | Trả về mức **Cao (`>= 70đ`)**, trích dẫn link `m0mo-xacminh.xyz` & STK Blacklist. Nút "Tôi đã kiểm tra..." bị khóa 3 giây đầu. |
-| **TC-03** | Mở chat `TuyenDung_CTV_Online`, bấm **"Kiểm tra lừa đảo"**. | Trả về mức **Trung bình (`30–69đ`)** -> Hiện tối đa 3 câu hỏi -> Chọn `Có` cho câu nạp tiền -> Điểm tăng lên **Cao (`>= 70đ`)** kèm lý do thay đổi điểm. |
-| **TC-04** | Mở chat `ChuTro_AnhMinh`, bấm **"Kiểm tra lừa đảo"**. | Trả về mức **Thấp (`< 30đ`)**, thẻ màu xanh, không hiện câu hỏi làm rõ. |
+| **TC-03** | Mở chat `TuyenDung_CTV_Online`, bấm **"Kiểm tra lừa đảo"**. | Trả về mức **Trung bình (`30–69đ`)** -> Hiện 1–3 câu hỏi kiểm chứng AI gợi ý -> Bấm **"Điền vào ô chat"**, gửi câu hỏi -> Đăng nhập `TuyenDung_CTV_Online` ở tab khác, trả lời né tránh và vẫn đòi ứng tiền trước -> Bấm **"Kiểm tra lừa đảo"** lại -> Kết quả mới ở mức **Cao (`>= 70đ`)**. |
+| **TC-04** | Mở chat `ChuTro_AnhMinh`, bấm **"Kiểm tra lừa đảo"**. | Trả về mức **Thấp (`< 30đ`)**, thẻ màu xanh, không hiện gợi ý câu hỏi kiểm chứng. |
 | **TC-05** | Bấm **Chặn** `TuyenDung_CTV_Online`, sau đó đăng nhập tài khoản `TuyenDung_CTV_Online` ở tab khác thử gửi tin nhắn. | Ô nhập bị khóa hoặc server emit `message_error`, tin nhắn không gửi được. |
 | **TC-06** | Đăng nhập `admin`, vào `/admin`, xem tab Tài khoản bị báo cáo & Blacklist, thử bấm **Xác nhận** một mục `pending`. | Hiển thị đầy đủ danh sách và cập nhật trạng thái thành công. |

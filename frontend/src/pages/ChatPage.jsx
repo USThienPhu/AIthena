@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { getMessages, getUsers } from '../api/chatApi';
 import getErrorMessage from '../api/getErrorMessage';
 import { useAuth } from '../context/AuthContext';
@@ -120,7 +121,7 @@ export default function ChatPage() {
     <div className="flex h-[calc(100vh-3.5rem)] min-h-0 bg-white supports-[height:100dvh]:h-[calc(100dvh-3.5rem)]">
       <aside
         aria-label="Danh sách người dùng"
-        className={`${selectedUser ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-slate-200 md:w-80 md:shrink-0`}
+        className={`${selectedUser ? 'hidden md:flex' : 'flex'} w-full flex-col border-r border-slate-200 bg-white md:w-80 md:shrink-0`}
       >
         <UserSidebar
           users={users}
@@ -149,14 +150,26 @@ export default function ChatPage() {
             onBack={() => setSelectedId(null)}
           />
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center bg-slate-50 px-4 text-center">
-            <ChatEmptyIllustration className="h-36 w-auto max-w-full" />
-            <h1 className="mt-4 text-base font-semibold text-slate-900">
-              Chọn một cuộc trò chuyện để bắt đầu
-            </h1>
-            <p className="mt-1 max-w-xs text-sm leading-relaxed text-slate-600">
-              Chọn một người dùng ở danh sách bên trái để nhắn tin. Bạn có thể kiểm tra lừa đảo ngay trong cuộc trò chuyện.
-            </p>
+          <div className="bg-chat-pattern relative flex flex-1 items-center justify-center overflow-hidden px-4">
+            {/* Quầng sáng thương hiệu phía sau card, chỉ để trang trí. */}
+            <div
+              className="pointer-events-none absolute top-1/2 left-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-soft blur-3xl"
+              aria-hidden="true"
+            />
+            <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200/80 bg-white/90 p-8 text-center shadow-sm backdrop-blur-xs">
+              <ChatEmptyIllustration className="mx-auto h-36 w-auto max-w-full" />
+              <h1 className="mt-4 text-base font-semibold text-slate-900">
+                Chọn một cuộc trò chuyện để bắt đầu
+              </h1>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Chọn một người dùng ở danh sách bên trái để nhắn tin.
+              </p>
+              {/* text-brand-hover thay cho text-brand-primary: chữ nhỏ trên nền brand-soft cần tương phản >= 4.5:1. */}
+              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-hover">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand-primary" aria-hidden="true" />
+                Kiểm tra lừa đảo bằng AI, chỉ khi bạn yêu cầu
+              </p>
+            </div>
           </div>
         )}
       </div>

@@ -1,12 +1,13 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { History, Lightbulb, LogOut, Menu, MessageCircle, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import Logo from './Logo';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Tin nhắn', Icon: MessageCircle, end: true },
-  { to: '/history', label: 'Lịch sử', Icon: History },
-  { to: '/tips', label: 'Mẹo an toàn', Icon: Lightbulb },
+  { to: '/', label: 'Tin nhắn', Icon: MessageCircle, end: true, userOnly: true },
+  { to: '/history', label: 'Lịch sử', Icon: History, userOnly: true },
+  { to: '/tips', label: 'Mẹo an toàn', Icon: Lightbulb, userOnly: true },
   { to: '/admin', label: 'Quản trị', Icon: ShieldCheck, adminOnly: true },
 ];
 
@@ -23,7 +24,8 @@ export default function Navbar() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const items = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === 'admin');
+  const isAdmin = user?.role === 'admin';
+  const items = NAV_ITEMS.filter((item) => (isAdmin ? !item.userOnly : !item.adminOnly));
 
   function handleLogout() {
     setMenuOpen(false);
@@ -47,8 +49,12 @@ export default function Navbar() {
       onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
     >
       <div className="flex h-14 items-center gap-4 px-4">
-        <NavLink to="/" className="flex items-center gap-2" aria-label="AegisAI - về trang tin nhắn">
-          <ShieldCheck className="h-6 w-6 text-brand-primary" aria-hidden="true" />
+        <NavLink
+          to={isAdmin ? '/admin' : '/'}
+          className="flex items-center gap-2"
+          aria-label={isAdmin ? 'AegisAI - về trang quản trị' : 'AegisAI - về trang tin nhắn'}
+        >
+          <Logo className="h-8 w-8 shrink-0" />
           <span className="text-base font-bold text-brand-primary">AegisAI</span>
         </NavLink>
 
