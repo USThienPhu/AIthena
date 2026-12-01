@@ -15,6 +15,14 @@ export function ProtectedRoute() {
   return <Outlet />;
 }
 
+// Dành cho các trang của người dùng thường. Admin chỉ dùng trang quản trị nên được chuyển sang /admin.
+export function UserRoute() {
+  const { user } = useAuth();
+
+  if (user?.role === 'admin') return <Navigate to="/admin" replace />;
+  return <Outlet />;
+}
+
 // Chỉ cho admin đi tiếp. Phải đặt bên trong ProtectedRoute.
 export function AdminRoute() {
   const { user } = useAuth();
