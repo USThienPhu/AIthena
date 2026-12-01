@@ -38,6 +38,7 @@ def to_analyze_request(inp: dict) -> dict:
                     "url": str(l.get("url", "")),
                     "flags": l.get("flags") or [],
                     "safe_browsing_flagged": bool(l.get("safe_browsing_flagged")),
+                    "official_domain": bool(l.get("official_domain")),
                     "sender": l.get("sender") or "target",
                     "in_blacklist": bool(l.get("inBlacklist")),
                     "blacklist_pending": bool(l.get("blacklistPending")),
@@ -65,6 +66,8 @@ def hybrid_score(llm_score, heuristic_score: int, inp: dict, injection_attempt: 
     score = heuristic_score if llm_score is None else max(llm_score, min(heuristic_score, cap))
     links = inp.get("links", [])
     if any(l.get("sender") != "user" and ("apk_download" in (l.get("flags") or []) or l.get("safe_browsing_flagged")) for l in links):
+        score = max(score, 70)
+    if injection_attempt:
         score = max(score, 70)
     signals = links + inp.get("qrTransfers", [])
     if any(s.get("inBlacklist") is True and s.get("sender") != "user" for s in signals):
@@ -138,7 +141,12 @@ def _strings(value):
 @lru_cache(maxsize=1)
 def _prompt_chunks() -> tuple:
     import prompt_builder
-    text = _norm_text(prompt_builder.system_prompt(True))
+    full = prompt_builder.system_prompt(True)
+    # Model nhắc lại quy tắc an toàn để giải thích vì sao tin nhắn đáng ngờ là vô hại; chỉ tính phần còn lại.
+    start, end = full.find("QUY TẮC AN TOÀN"), full.find("CÁCH CHẤM")
+    if 0 <= start < end:
+        full = full[:start] + full[end:]
+    text = _norm_text(full)
     return tuple(text[i:i + LEAK_WINDOW] for i in range(0, max(1, len(text) - LEAK_WINDOW), LEAK_WINDOW // 2))
 
 

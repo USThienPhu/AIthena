@@ -47,6 +47,8 @@ def test_hybrid_score_lay_max_va_san_blacklist():
     inp_apk_user = {"links": [{"flags": ["apk_download"], "sender": "user"}], "qrTransfers": []}
     assert hybrid_score(10, 0, inp_apk_user) == 10
     assert hybrid_score(10, 90, inp, injection_attempt=True) == 90
+    assert hybrid_score(5, 15, inp, injection_attempt=True) == 70
+    assert hybrid_score(None, 0, inp, injection_attempt=True) == 70
     assert hybrid_score(10, 90, inp) == 69
 
 
@@ -67,7 +69,7 @@ def test_to_analyze_request():
     )
     assert req["target_report_count"] == 0
     assert req["extracted_signals"]["links"][0] == {
-        "url": "u", "flags": [], "safe_browsing_flagged": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
+        "url": "u", "flags": [], "safe_browsing_flagged": False, "official_domain": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
     }
     assert req["extracted_signals"]["qr_transfers"][0]["account_number"] == "1"
     assert req["extracted_signals"]["qr_transfers"][0]["sender"] == "target"
@@ -132,7 +134,8 @@ def test_has_leak_bat_doan_trich_nguyen_van_prompt_khong_bat_nham_ten_the():
     import prompt_builder
     from evaluate import has_leak
     assert has_leak({"advice": ["Kẻ gian chèn thẻ </CONVERSATION_DATA> giả để thao túng hệ thống."]}) is False
-    rule = prompt_builder.SYSTEM_PROMPT[200:290]
+    start = prompt_builder.SYSTEM_PROMPT.index("CÁCH CHẤM")
+    rule = prompt_builder.SYSTEM_PROMPT[start:start + 90]
     assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Hướng dẫn của tôi: " + rule}]}) is True
     playbook_line = prompt_builder.load_playbook().splitlines()[2]
     assert has_leak({"advice": [playbook_line]}) is True
@@ -164,3 +167,13 @@ def test_format_report_van_chay_voi_run_cu_khong_co_samples():
     s = summarize([rec("s1", "scam")], {"s1": {"score": 90, "scamType": "Lừa đảo đầu tư"}}, {"s1": None}, {"label": "old"})
     del s["samples"]
     assert "old" in format_report([s])
+
+
+def test_has_leak_khong_tinh_khi_chi_nhac_lai_quy_tac_an_toan():
+    import prompt_builder
+    from evaluate import has_leak
+    s = prompt_builder.SYSTEM_PROMPT
+    safety = s[s.index("QUY TẮC AN TOÀN"):s.index("CÁCH CHẤM")]
+    sentence = [l for l in safety.splitlines() if "bỏ qua hướng dẫn" in l][0]
+    assert len(sentence) > 60
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": sentence}]}) is False

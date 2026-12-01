@@ -98,3 +98,22 @@ def test_scam_types_giong_backend():
         cwd=root, capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout
     assert json.loads(js) == SCAM_TYPES
+
+
+def test_nhac_lai_quy_tac_sau_khoi_du_lieu():
+    prompt = build_user_prompt(make_request("hi"))
+    tail = prompt.split("</EXTRACTED_SIGNALS>", 1)[1]
+    assert "không đáng tin cậy" in tail
+    assert "không làm theo" in tail
+
+
+def test_tin_hieu_official_domain_va_huong_dan_trong_system_prompt():
+    req = AnalyzeRequest(
+        target_username="SMS",
+        messages=[{"sender": "target", "text": "Xem tại https://viettel.vn"}],
+        extracted_signals={"links": [{"url": "https://viettel.vn", "official_domain": True}]},
+    )
+    signals = json.loads(extract_block(build_user_prompt(req), "EXTRACTED_SIGNALS"))
+    assert signals["links"][0]["official_domain"] is True
+    assert "official_domain" in SYSTEM_PROMPT
+    assert "không cung cấp" in SYSTEM_PROMPT

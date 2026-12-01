@@ -10,6 +10,10 @@ const OFFICIAL = [
   'techcombank.com.vn',
   'shopee.vn',
   'dichvucong.gov.vn',
+  // Nhà mạng, ví, ngân hàng khác và mọi tên miền cơ quan nhà nước *.gov.vn.
+  'viettel.vn', 'vietteltelecom.vn', 'mobifone.vn', 'vinaphone.com.vn', 'vnpt.vn', 'zalopay.vn', 'vnpay.vn',
+  'vietinbank.vn', 'agribank.com.vn', 'acb.com.vn', 'vpbank.com.vn', 'tpb.vn', 'sacombank.com.vn',
+  'shb.com.vn', 'lpbank.com.vn', 'hdbank.com.vn', 'vib.com.vn', 'gov.vn',
 ];
 const BRANDS = ['momo', 'vietcombank', 'bidv', 'mbbank', 'techcombank', 'shopee', 'dichvucong'];
 // Tên ngân hàng/ví thật gần giống brand (ví dụ vpbank ~ mbbank): không so khoảng cách với các token này.
@@ -145,7 +149,13 @@ function clearSafeBrowsingCache() {
 async function analyzeLink(url, options = {}) {
   const normalized = normalizeUrl(url);
   const safeBrowsingFlagged = await checkSafeBrowsing(normalized, options);
-  return { url: normalized, flags: heuristicFlags(normalized), safe_browsing_flagged: safeBrowsingFlagged };
+  const host = hostOf(parseUrl(normalized));
+  return {
+    url: normalized,
+    flags: heuristicFlags(normalized),
+    safe_browsing_flagged: safeBrowsingFlagged,
+    official_domain: Boolean(host) && isOfficial(host),
+  };
 }
 
 async function analyzeLinks(urls, options = {}) {
