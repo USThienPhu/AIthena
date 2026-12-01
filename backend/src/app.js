@@ -74,6 +74,9 @@ app.use((err, req, res, next) => {
 async function start() {
   try {
     await connectDB();
+    if (!require('./services/mailer.service').isConfigured()) {
+      console.warn('[mail] Chưa cấu hình SMTP_USER / SMTP_PASS / MAIL_FROM_EMAIL: mã OTP chỉ được in ra console.');
+    }
     server.listen(env.PORT, () => {
       console.log(`[server] Đang chạy tại http://localhost:${env.PORT}`);
     });

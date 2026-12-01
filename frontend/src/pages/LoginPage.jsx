@@ -3,19 +3,20 @@ import { Link } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import getErrorMessage from '../api/getErrorMessage';
-import { validateLoginPassword, validateLoginUsername } from '../utils/authValidation';
+import { validateEmail, validateLoginPassword } from '../utils/authValidation';
 import AuthLayout from '../components/AuthLayout';
 import TextField from '../components/TextField';
 import PasswordField from '../components/PasswordField';
 
+// Đăng nhập bằng email + mật khẩu (docs/auth-spec.md mục 3.4). Không cần OTP.
 export default function LoginPage() {
   const { login } = useAuth();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const usernameRef = useRef(null);
+  const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
   // Đăng nhập thành công thì AuthContext có user, PublicOnlyRoute tự chuyển về trang đang mở dở hoặc "/".
@@ -24,17 +25,17 @@ export default function LoginPage() {
     if (submitting) return;
 
     const nextErrors = {
-      username: validateLoginUsername(username),
+      email: validateEmail(email),
       password: validateLoginPassword(password),
     };
     setErrors(nextErrors);
     setServerError('');
-    if (nextErrors.username) return usernameRef.current?.focus();
+    if (nextErrors.email) return emailRef.current?.focus();
     if (nextErrors.password) return passwordRef.current?.focus();
 
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
+      await login(email.trim(), password);
     } catch (error) {
       setServerError(getErrorMessage(error, 'Đăng nhập không thành công. Vui lòng thử lại.'));
       setSubmitting(false);
@@ -73,13 +74,15 @@ export default function LoginPage() {
         )}
 
         <TextField
-          id="login-username"
-          label="Tên đăng nhập"
-          inputRef={usernameRef}
-          value={username}
-          onChange={handleChange(setUsername, 'username')}
-          error={errors.username}
-          autoComplete="username"
+          id="login-email"
+          label="Email"
+          type="email"
+          inputRef={emailRef}
+          value={email}
+          onChange={handleChange(setEmail, 'email')}
+          error={errors.email}
+          autoComplete="email"
+          inputMode="email"
           autoCapitalize="none"
           spellCheck={false}
         />

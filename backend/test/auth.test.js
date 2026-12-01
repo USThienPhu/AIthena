@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:1/khong-dung-trong-test';
 process.env.JWT_SECRET = 'test-secret-chi-dung-cho-test';
 
+const express = require('express');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
@@ -13,17 +14,36 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 
 const { app, io } = require('../src/app');
 const User = require('../src/models/User');
+const EmailOtp = require('../src/models/EmailOtp');
+const mailer = require('../src/services/mailer.service');
 const { adminOnly } = require('../src/middlewares/auth');
+const { resetAuthRateLimits, createOtpEmailRateLimit } = require('../src/middlewares/rateLimit');
+
+// Không gửi email thật: thay hàm gửi của mailer, ghi lại để test lấy mã OTP.
+let sentMails = [];
+let failNextSend = false;
+const realMailer = { ...mailer };
+mailer.sendOtpEmail = async (mail) => {
+  if (failNextSend) {
+    failNextSend = false;
+    throw new Error('SMTP giả lập lỗi');
+  }
+  sentMails.push({ type: 'otp', ...mail });
+};
+mailer.sendAccountExistsEmail = async (mail) => {
+  sentMails.push({ type: 'exists', ...mail });
+};
 
 let mongod;
 
 before(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri(), { dbName: 'aegisai_test' });
-  await User.init(); // đảm bảo index unique đã được tạo trước khi test
+  await Promise.all([User.init(), EmailOtp.init()]); // đảm bảo index unique đã được tạo trước khi test
 });
 
 after(async () => {
+  Object.assign(mailer, realMailer);
   await mongoose.disconnect();
   await mongod.stop();
   io.close();
@@ -31,11 +51,35 @@ after(async () => {
 
 beforeEach(async () => {
   await User.deleteMany({});
+  await EmailOtp.deleteMany({});
   await mongoose.connection.collection('blocks').deleteMany({});
+  await resetAuthRateLimits();
+  sentMails = [];
+  failNextSend = false;
 });
 
-async function register(username = 'nguyen_van_a', password = 'password123') {
-  return request(app).post('/api/auth/register').send({ username, password });
+const emailOf = (username) => `${username.toLowerCase()}@test.vn`;
+const otpMails = (to) => sentMails.filter((m) => m.type === 'otp' && m.to === to);
+const lastOtp = (to) => otpMails(to).at(-1)?.otp;
+const wrongOtpFor = (code) => (code === '000000' ? '111111' : '000000');
+
+function startRegister(username = 'nguyen_van_a', password = 'password123', email = emailOf(username)) {
+  return request(app).post('/api/auth/register').send({ username, email, password });
+}
+
+function verifyRegister(email, otp) {
+  return request(app).post('/api/auth/register/verify').send({ email, otp });
+}
+
+// Đăng ký đầy đủ 2 bước, trả về response của bước xác nhận (201 + token).
+async function register(username = 'nguyen_van_a', password = 'password123', email = emailOf(username)) {
+  const start = await startRegister(username, password, email);
+  assert.equal(start.status, 202, `đăng ký ${username}: ${JSON.stringify(start.body)}`);
+  return verifyRegister(email.trim().toLowerCase(), lastOtp(email.trim().toLowerCase()));
+}
+
+function startLogin(email, password) {
+  return request(app).post('/api/auth/login').send({ email, password });
 }
 
 describe('GET /api/health', () => {
@@ -46,61 +90,65 @@ describe('GET /api/health', () => {
   });
 });
 
-describe('POST /api/auth/register', () => {
-  test('đăng ký thành công trả 201, token và user (không lộ passwordHash)', async () => {
-    const res = await register();
-    assert.equal(res.status, 201);
-    assert.equal(typeof res.body.token, 'string');
-    assert.equal(res.body.user.username, 'nguyen_van_a');
-    assert.equal(res.body.user.role, 'user');
-    assert.ok(res.body.user.id);
-    assert.equal(JSON.stringify(res.body).includes('passwordHash'), false);
+describe('POST /api/auth/register (bước 1: gửi mã)', () => {
+  test('thông tin hợp lệ: trả 202, gửi mã 6 số tới email, chưa tạo tài khoản', async () => {
+    const res = await startRegister();
+    assert.equal(res.status, 202);
+    assert.deepEqual(res.body, {
+      otpRequired: true,
+      email: 'nguyen_van_a@test.vn',
+      expiresInSeconds: 300,
+      resendAfterSeconds: 60,
+    });
+    assert.equal(JSON.stringify(res.body).includes('token'), false);
+
+    const mails = otpMails('nguyen_van_a@test.vn');
+    assert.equal(mails.length, 1);
+    assert.match(mails[0].otp, /^\d{6}$/);
+    assert.equal(mails[0].purpose, 'register');
+    assert.equal(mails[0].username, 'nguyen_van_a');
+    assert.equal(await User.countDocuments(), 0);
   });
 
-  test('mật khẩu được băm, không lưu dạng thô', async () => {
-    await register('nguyen_van_a', 'password123');
-    const saved = await User.findOne({ username: 'nguyen_van_a' }).select('+passwordHash');
-    assert.notEqual(saved.passwordHash, 'password123');
-    assert.match(saved.passwordHash, /^\$2[aby]\$/);
+  test('không lưu mã OTP và mật khẩu dạng thô', async () => {
+    await startRegister('nguyen_van_a', 'password123');
+    const record = await EmailOtp.findOne({ email: 'nguyen_van_a@test.vn' }).lean();
+    const otp = lastOtp('nguyen_van_a@test.vn');
+    assert.equal(JSON.stringify(record).includes(otp), false);
+    assert.match(record.codeHash, /^[0-9a-f]{64}$/);
+    assert.match(record.passwordHash, /^\$2[aby]\$/);
   });
 
-  test('token chứa id, username, role và hết hạn sau 7 ngày', async () => {
-    const res = await register();
-    const payload = jwt.verify(res.body.token, process.env.JWT_SECRET);
-    assert.equal(payload.id, res.body.user.id);
-    assert.equal(payload.username, 'nguyen_van_a');
-    assert.equal(payload.role, 'user');
-    assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
-  });
-
-  test('user mới luôn có role "user" dù client gửi role admin', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ username: 'ke_gian', password: 'password123', role: 'admin', isFlagged: true });
-    assert.equal(res.status, 201);
-    assert.equal(res.body.user.role, 'user');
-    const saved = await User.findOne({ username: 'ke_gian' });
-    assert.equal(saved.role, 'user');
-    assert.equal(saved.isFlagged, false);
+  test('email được chuẩn hóa: bỏ khoảng trắng, chữ thường', async () => {
+    const res = await startRegister('nguyen_van_a', 'password123', '  Nguyen.A@Gmail.COM ');
+    assert.equal(res.status, 202);
+    assert.equal(res.body.email, 'nguyen.a@gmail.com');
+    assert.equal(otpMails('nguyen.a@gmail.com').length, 1);
   });
 
   const invalidCases = [
-    ['username quá ngắn', { username: 'ab', password: 'password123' }],
-    ['username quá dài', { username: 'a'.repeat(31), password: 'password123' }],
-    ['username có ký tự đặc biệt', { username: 'nguyen van a!', password: 'password123' }],
-    ['username có dấu tiếng Việt', { username: 'nguyễn_a', password: 'password123' }],
-    ['mật khẩu dưới 6 ký tự', { username: 'nguyen_van_a', password: '12345' }],
-    ['mật khẩu quá 72 byte', { username: 'nguyen_van_a', password: 'a'.repeat(73) }],
-    ['thiếu username', { password: 'password123' }],
-    ['thiếu password', { username: 'nguyen_van_a' }],
-    ['username là object', { username: { $ne: null }, password: 'password123' }],
-    ['password là số', { username: 'nguyen_van_a', password: 123456 }],
+    ['username quá ngắn', { username: 'ab', email: 'a@test.vn', password: 'password123' }],
+    ['username quá dài', { username: 'a'.repeat(31), email: 'a@test.vn', password: 'password123' }],
+    ['username có ký tự đặc biệt', { username: 'nguyen van a!', email: 'a@test.vn', password: 'password123' }],
+    ['username có dấu tiếng Việt', { username: 'nguyễn_a', email: 'a@test.vn', password: 'password123' }],
+    ['mật khẩu dưới 6 ký tự', { username: 'nguyen_van_a', email: 'a@test.vn', password: '12345' }],
+    ['mật khẩu quá 72 byte', { username: 'nguyen_van_a', email: 'a@test.vn', password: 'a'.repeat(73) }],
+    ['thiếu username', { email: 'a@test.vn', password: 'password123' }],
+    ['thiếu password', { username: 'nguyen_van_a', email: 'a@test.vn' }],
+    ['thiếu email', { username: 'nguyen_van_a', password: 'password123' }],
+    ['email sai định dạng', { username: 'nguyen_van_a', email: 'khong-phai-email', password: 'password123' }],
+    ['email có khoảng trắng ở giữa', { username: 'nguyen_van_a', email: 'a b@test.vn', password: 'password123' }],
+    ['email quá dài', { username: 'nguyen_van_a', email: `${'a'.repeat(250)}@t.vn`, password: 'password123' }],
+    ['email là object', { username: 'nguyen_van_a', email: { $ne: null }, password: 'password123' }],
+    ['username là object', { username: { $ne: null }, email: 'a@test.vn', password: 'password123' }],
+    ['password là số', { username: 'nguyen_van_a', email: 'a@test.vn', password: 123456 }],
   ];
   for (const [name, body] of invalidCases) {
-    test(`từ chối ${name} bằng 400`, async () => {
+    test(`từ chối ${name} bằng 400 và không gửi email`, async () => {
       const res = await request(app).post('/api/auth/register').send(body);
       assert.equal(res.status, 400);
-      assert.equal(res.body.message, 'Tên đăng nhập hoặc mật khẩu không hợp lệ.');
+      assert.equal(res.body.message, 'Tên người dùng, email hoặc mật khẩu không hợp lệ.');
+      assert.equal(sentMails.length, 0);
     });
   }
 
@@ -118,88 +166,339 @@ describe('POST /api/auth/register', () => {
     assert.equal(res.body.code, 'INVALID_JSON');
   });
 
-  test('trùng username trả 409', async () => {
-    await register();
-    const res = await register();
-    assert.equal(res.status, 409);
-    assert.equal(res.body.message, 'Tên đăng nhập đã tồn tại.');
-  });
-
-  test('trùng username chỉ khác hoa/thường vẫn trả 409', async () => {
+  test('trùng username (kể cả khác hoa/thường) trả 409, không gửi email', async () => {
     await register('HoTro_MoMo_247');
-    const res = await register('hotro_momo_247');
+    sentMails = [];
+    const res = await startRegister('hotro_momo_247', 'password123', 'khac@test.vn');
     assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'USERNAME_TAKEN');
+    assert.equal(res.body.message, 'Tên người dùng đã tồn tại.');
+    assert.equal(sentMails.length, 0);
   });
 
-  test('giữ nguyên cách viết hoa/thường khi lưu và trả về', async () => {
+  test('email đã có tài khoản: trả 202 như bình thường nhưng chỉ gửi thư báo, không gửi mã', async () => {
+    await register('chu_email', 'password123', 'trung@test.vn');
+    sentMails = [];
+
+    const res = await startRegister('nguoi_khac', 'password123', 'Trung@Test.vn');
+    assert.equal(res.status, 202);
+    assert.equal(res.body.otpRequired, true);
+    assert.deepEqual(sentMails, [{ type: 'exists', to: 'trung@test.vn', username: 'chu_email' }]);
+
+    // Không có mã nào đúng, tài khoản thứ hai không được tạo.
+    const verify = await verifyRegister('trung@test.vn', '123456');
+    assert.equal(verify.status, 400);
+    assert.equal(verify.body.code, 'OTP_INVALID');
+    assert.equal(await User.countDocuments(), 1);
+  });
+
+  test('bấm đăng ký lại trong 60 giây: không gửi thêm email, mã cũ vẫn dùng được', async () => {
+    await startRegister('nguyen_van_a', 'password123');
+    const first = lastOtp('nguyen_van_a@test.vn');
+    const again = await startRegister('nguyen_van_b', 'password456', 'nguyen_van_a@test.vn');
+
+    assert.equal(again.status, 202);
+    assert.ok(again.body.resendAfterSeconds > 0 && again.body.resendAfterSeconds <= 60);
+    assert.equal(otpMails('nguyen_van_a@test.vn').length, 1);
+
+    // Thông tin đăng ký lấy theo lần bấm gần nhất.
+    const res = await verifyRegister('nguyen_van_a@test.vn', first);
+    assert.equal(res.status, 201);
+    assert.equal(res.body.user.username, 'nguyen_van_b');
+  });
+
+  test('gửi email lỗi: trả 503, không để lại mã, bấm lại gửi được ngay', async () => {
+    failNextSend = true;
+    const res = await startRegister();
+    assert.equal(res.status, 503);
+    assert.equal(res.body.code, 'EMAIL_SEND_FAILED');
+    assert.equal(res.body.message, 'Không gửi được email mã xác nhận. Vui lòng thử lại sau ít phút.');
+    assert.equal(await EmailOtp.countDocuments(), 0);
+
+    const retry = await startRegister();
+    assert.equal(retry.status, 202);
+    assert.equal(otpMails('nguyen_van_a@test.vn').length, 1);
+  });
+});
+
+describe('POST /api/auth/register/verify (bước 2: xác nhận mã)', () => {
+  test('đúng mã: trả 201, token và user (không lộ passwordHash, email)', async () => {
+    const res = await register();
+    assert.equal(res.status, 201);
+    assert.equal(typeof res.body.token, 'string');
+    assert.deepEqual(Object.keys(res.body.user).sort(), ['id', 'role', 'username']);
+    assert.equal(res.body.user.username, 'nguyen_van_a');
+    assert.equal(res.body.user.role, 'user');
+    assert.equal(JSON.stringify(res.body).includes('passwordHash'), false);
+  });
+
+  test('tài khoản lưu email chữ thường và mật khẩu đã băm', async () => {
+    await register('nguyen_van_a', 'password123', 'Nguyen.A@Gmail.com');
+    const saved = await User.findOne({ username: 'nguyen_van_a' }).select('+passwordHash +email');
+    assert.equal(saved.email, 'nguyen.a@gmail.com');
+    assert.notEqual(saved.passwordHash, 'password123');
+    assert.match(saved.passwordHash, /^\$2[aby]\$/);
+    assert.equal(await EmailOtp.countDocuments(), 0, 'mã đã dùng phải bị xóa');
+  });
+
+  test('token chứa id, username, role và hết hạn sau 7 ngày', async () => {
+    const res = await register();
+    const payload = jwt.verify(res.body.token, process.env.JWT_SECRET);
+    assert.equal(payload.id, res.body.user.id);
+    assert.equal(payload.username, 'nguyen_van_a');
+    assert.equal(payload.role, 'user');
+    assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
+  });
+
+  test('user mới luôn có role "user" dù client gửi role admin', async () => {
+    await request(app).post('/api/auth/register').send({
+      username: 'ke_gian',
+      email: 'ke_gian@test.vn',
+      password: 'password123',
+      role: 'admin',
+      isFlagged: true,
+    });
+    const res = await request(app)
+      .post('/api/auth/register/verify')
+      .send({ email: 'ke_gian@test.vn', otp: lastOtp('ke_gian@test.vn'), role: 'admin' });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.user.role, 'user');
+    const saved = await User.findOne({ username: 'ke_gian' });
+    assert.equal(saved.role, 'user');
+    assert.equal(saved.isFlagged, false);
+  });
+
+  test('giữ nguyên cách viết hoa/thường của username', async () => {
     const res = await register('HoTro_MoMo_247');
     assert.equal(res.body.user.username, 'HoTro_MoMo_247');
   });
 
-  test('hai yêu cầu đăng ký trùng tên cùng lúc: một thành công, một 409', async () => {
-    const results = await Promise.all([register('dong_thoi'), register('dong_thoi')]);
-    const statuses = results.map((r) => r.status).sort();
-    assert.deepEqual(statuses, [201, 409]);
+  test('sai mã: 400 kèm số lần thử còn lại; sai 5 lần thì khóa mã, nhập đúng cũng không được', async () => {
+    await startRegister();
+    const email = 'nguyen_van_a@test.vn';
+    const right = lastOtp(email);
+    const wrong = wrongOtpFor(right);
+
+    const first = await verifyRegister(email, wrong);
+    assert.equal(first.status, 400);
+    assert.equal(first.body.code, 'OTP_INVALID');
+    assert.equal(first.body.message, 'Mã xác nhận không đúng. Bạn còn 4 lần thử.');
+
+    for (let i = 0; i < 3; i += 1) await verifyRegister(email, wrong);
+    const fifth = await verifyRegister(email, wrong);
+    assert.equal(fifth.body.code, 'OTP_TOO_MANY_ATTEMPTS');
+
+    const correct = await verifyRegister(email, right);
+    assert.equal(correct.status, 400);
+    assert.equal(correct.body.code, 'OTP_TOO_MANY_ATTEMPTS');
+    assert.equal(await User.countDocuments(), 0);
+  });
+
+  test('đoán song song không vượt quá 5 lần thử', async () => {
+    await startRegister();
+    const email = 'nguyen_van_a@test.vn';
+    const wrong = wrongOtpFor(lastOtp(email));
+    await Promise.all(Array.from({ length: 10 }, () => verifyRegister(email, wrong)));
+    const record = await EmailOtp.findOne({ email }).lean();
+    assert.equal(record.attempts, 5);
+  });
+
+  test('mã không phải 6 chữ số: 400 và không tính vào số lần thử', async () => {
+    await startRegister();
+    for (const otp of ['12345', 'abcdef', '1234567', 123456, { $ne: null }, undefined]) {
+      const res = await verifyRegister('nguyen_van_a@test.vn', otp);
+      assert.equal(res.status, 400, String(otp));
+      assert.equal(res.body.message, 'Mã xác nhận gồm 6 chữ số.');
+    }
+    const record = await EmailOtp.findOne({ email: 'nguyen_van_a@test.vn' }).lean();
+    assert.equal(record.attempts, 0);
+  });
+
+  test('mã hết hạn sau 5 phút', async () => {
+    await startRegister();
+    await EmailOtp.updateOne({ email: 'nguyen_van_a@test.vn' }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    const res = await verifyRegister('nguyen_van_a@test.vn', lastOtp('nguyen_van_a@test.vn'));
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'OTP_EXPIRED');
+  });
+
+  test('mỗi mã chỉ dùng được một lần', async () => {
+    await startRegister();
+    const otp = lastOtp('nguyen_van_a@test.vn');
+    assert.equal((await verifyRegister('nguyen_van_a@test.vn', otp)).status, 201);
+    const again = await verifyRegister('nguyen_van_a@test.vn', otp);
+    assert.equal(again.status, 400);
+    assert.equal(await User.countDocuments(), 1);
+  });
+
+  test('email chưa từng đăng ký: 400 OTP_EXPIRED', async () => {
+    const res = await verifyRegister('khong_co@test.vn', '123456');
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'OTP_EXPIRED');
+  });
+
+  test('hai người cùng chờ xác nhận một tên: người xác nhận sau nhận 409', async () => {
+    await startRegister('dong_thoi', 'password123', 'a@test.vn');
+    await startRegister('dong_thoi', 'password123', 'b@test.vn');
+    const results = await Promise.all([
+      verifyRegister('a@test.vn', lastOtp('a@test.vn')),
+      verifyRegister('b@test.vn', lastOtp('b@test.vn')),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+    assert.equal(results.find((r) => r.status === 409).body.code, 'USERNAME_TAKEN');
     assert.equal(await User.countDocuments({ usernameLower: 'dong_thoi' }), 1);
   });
 });
 
-describe('POST /api/auth/login', () => {
-  beforeEach(async () => {
-    await register('HoTro_MoMo_247', 'password123');
+describe('POST /api/auth/otp/resend', () => {
+  test('trong 60 giây đầu: 429 kèm số giây phải đợi', async () => {
+    await startRegister();
+    const res = await request(app).post('/api/auth/otp/resend').send({ email: 'nguyen_van_a@test.vn', purpose: 'register' });
+    assert.equal(res.status, 429);
+    assert.equal(res.body.code, 'OTP_COOLDOWN');
+    assert.ok(res.body.retryAfterSeconds > 0);
+    assert.match(res.body.message, /^Vui lòng đợi \d+ giây rồi gửi lại mã\.$/);
   });
 
-  test('đăng nhập đúng trả 200, token và user có isFlagged', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'HoTro_MoMo_247', password: 'password123' });
+  test('sau 60 giây: gửi mã mới, mã cũ hết dùng được, số lần thử về 0', async () => {
+    const email = 'nguyen_van_a@test.vn';
+    await startRegister();
+    const oldOtp = lastOtp(email);
+    await verifyRegister(email, wrongOtpFor(oldOtp));
+    await EmailOtp.updateOne({ email }, { $set: { lastSentAt: new Date(Date.now() - 61 * 1000) } });
+
+    const res = await request(app).post('/api/auth/otp/resend').send({ email: 'Nguyen_Van_A@test.vn', purpose: 'register' });
+    assert.equal(res.status, 202);
+    assert.equal(res.body.resendAfterSeconds, 60);
+    assert.equal(otpMails(email).length, 2);
+    assert.equal((await EmailOtp.findOne({ email }).lean()).attempts, 0);
+
+    const newOtp = lastOtp(email);
+    if (newOtp !== oldOtp) {
+      assert.equal((await verifyRegister(email, oldOtp)).status, 400);
+    }
+    assert.equal((await verifyRegister(email, newOtp)).status, 201);
+  });
+
+  test('không có phiên đăng ký đang chờ: 400 OTP_SESSION_EXPIRED', async () => {
+    const res = await request(app).post('/api/auth/otp/resend').send({ email: 'khong_co@test.vn' });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'OTP_SESSION_EXPIRED');
+    assert.equal(sentMails.length, 0);
+  });
+
+  test('tài khoản đã có không xin được mã (không có OTP đăng nhập)', async () => {
+    await register('nguoi_dung', 'password123');
+    sentMails = [];
+    const res = await request(app).post('/api/auth/otp/resend').send({ email: 'nguoi_dung@test.vn' });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'OTP_SESSION_EXPIRED');
+    assert.equal(sentMails.length, 0);
+  });
+
+  test('email không hợp lệ: 400', async () => {
+    for (const body of [{ email: 'khong-phai-email' }, { email: { $ne: null } }, {}]) {
+      const res = await request(app).post('/api/auth/otp/resend').send(body);
+      assert.equal(res.status, 400);
+      assert.equal(res.body.code, 'INVALID_INPUT');
+    }
+  });
+});
+
+describe('POST /api/auth/login (email + mật khẩu, không OTP)', () => {
+  beforeEach(async () => {
+    await register('HoTro_MoMo_247', 'password123', 'hotro@test.vn');
+    sentMails = [];
+  });
+
+  test('đúng email và mật khẩu: trả 200, token và user có isFlagged, không gửi email', async () => {
+    const res = await startLogin('hotro@test.vn', 'password123');
     assert.equal(res.status, 200);
+    assert.equal(sentMails.length, 0);
     assert.equal(typeof res.body.token, 'string');
     assert.deepEqual(
       { ...res.body.user, id: undefined },
       { id: undefined, username: 'HoTro_MoMo_247', role: 'user', isFlagged: false }
     );
-    assert.equal(JSON.stringify(res.body).includes('passwordHash'), false);
+    const raw = JSON.stringify(res.body);
+    assert.equal(raw.includes('passwordHash'), false);
+    assert.equal(raw.includes('hotro@test.vn'), false);
   });
 
-  test('đăng nhập không phân biệt hoa/thường ở username', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'hotro_momo_247', password: 'password123' });
+  test('email không phân biệt hoa/thường', async () => {
+    const res = await startLogin('  HoTro@Test.VN ', 'password123');
     assert.equal(res.status, 200);
     assert.equal(res.body.user.username, 'HoTro_MoMo_247');
   });
 
   test('mật khẩu vẫn phân biệt hoa/thường', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'HoTro_MoMo_247', password: 'PASSWORD123' });
+    const res = await startLogin('hotro@test.vn', 'PASSWORD123');
     assert.equal(res.status, 401);
   });
 
-  test('sai mật khẩu và sai username trả cùng một thông báo 401', async () => {
-    const wrongPassword = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'HoTro_MoMo_247', password: 'sai_mat_khau' });
-    const wrongUser = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'khong_ton_tai', password: 'password123' });
+  test('sai mật khẩu và sai email trả cùng một thông báo 401, không gửi email', async () => {
+    const wrongPassword = await startLogin('hotro@test.vn', 'sai_mat_khau');
+    const wrongEmail = await startLogin('khong_ton_tai@test.vn', 'password123');
     assert.equal(wrongPassword.status, 401);
-    assert.equal(wrongUser.status, 401);
-    assert.equal(wrongPassword.body.message, 'Sai tên đăng nhập hoặc mật khẩu.');
-    assert.deepEqual(wrongUser.body, wrongPassword.body);
+    assert.equal(wrongEmail.status, 401);
+    assert.equal(wrongPassword.body.message, 'Sai email hoặc mật khẩu.');
+    assert.deepEqual(wrongEmail.body, wrongPassword.body);
+    assert.equal(sentMails.length, 0);
   });
 
-  test('chặn NoSQL injection: username/password là object', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: { $ne: null }, password: { $ne: null } });
+  test('không đăng nhập được bằng tên người dùng nữa', async () => {
+    const byUsernameField = await request(app).post('/api/auth/login').send({ username: 'HoTro_MoMo_247', password: 'password123' });
+    const usernameAsEmail = await startLogin('HoTro_MoMo_247', 'password123');
+    assert.equal(byUsernameField.status, 401);
+    assert.equal(usernameAsEmail.status, 401);
+  });
+
+  test('chặn NoSQL injection: email/password là object', async () => {
+    const res = await request(app).post('/api/auth/login').send({ email: { $ne: null }, password: { $ne: null } });
     assert.equal(res.status, 401);
   });
 
   test('thiếu thông tin trả 401, không làm sập server', async () => {
     const res = await request(app).post('/api/auth/login').send({});
     assert.equal(res.status, 401);
+  });
+
+  test('endpoint xác nhận OTP đăng nhập không còn tồn tại', async () => {
+    const res = await request(app).post('/api/auth/login/verify').send({ email: 'hotro@test.vn', otp: '123456' });
+    assert.equal(res.status, 404);
+  });
+
+  test('tài khoản cũ chưa có email không đăng nhập được', async () => {
+    await User.create({ username: 'tai_khoan_cu', passwordHash: 'x' });
+    const res = await startLogin('', 'password123');
+    assert.equal(res.status, 401);
+  });
+});
+
+describe('Giới hạn gửi mã OTP theo IP', () => {
+  test('chỉ tính request thật sự gửi email, vượt giới hạn trả 429 tiếng Việt', async () => {
+    const limited = express();
+    limited.use(express.json());
+    limited.post('/send', createOtpEmailRateLimit({ limit: 2 }), (req, res) => {
+      if (req.body.send) res.locals.otpEmailSent = true;
+      res.status(202).json({ ok: true });
+    });
+
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal((await request(limited).post('/send').send({ send: false })).status, 202);
+    }
+    assert.equal((await request(limited).post('/send').send({ send: true })).status, 202);
+    assert.equal((await request(limited).post('/send').send({ send: true })).status, 202);
+    const blocked = await request(limited).post('/send').send({ send: true });
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked.body.code, 'RATE_LIMITED');
+    assert.equal(blocked.body.message, 'Bạn đã yêu cầu gửi mã quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+  });
+});
+
+describe('mailer.service', () => {
+  test('escapeHtml chặn chèn HTML qua tên người dùng', () => {
+    assert.equal(realMailer.escapeHtml('<b>"x"&\'y\'</b>'), '&lt;b&gt;&quot;x&quot;&amp;&#39;y&#39;&lt;/b&gt;');
   });
 });
 
@@ -306,7 +605,7 @@ describe('GET /api/users', () => {
     assert.equal(res.status, 401);
   });
 
-  test('trả danh sách user khác, không có mình, bot mô phỏng và passwordHash', async () => {
+  test('trả danh sách user khác, không có mình, bot mô phỏng, passwordHash và email', async () => {
     const me = await register('demo_user');
     await register('HoTro_MoMo_247');
     await register('ChuTro_AnhMinh');
@@ -321,6 +620,7 @@ describe('GET /api/users', () => {
     const raw = JSON.stringify(res.body);
     assert.equal(raw.includes('passwordHash'), false);
     assert.equal(raw.includes('usernameLower'), false);
+    assert.equal(raw.includes('@test.vn'), false);
     for (const u of res.body) {
       assert.deepEqual(Object.keys(u).sort(), [
         'hasBlockedMe',

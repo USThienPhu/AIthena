@@ -26,6 +26,8 @@ const {
   DEMO_BLACKLIST,
   DEMO_CONVERSATIONS,
   DEMO_PASSWORD,
+  DEMO_EMAIL_DOMAIN,
+  demoEmailOf,
 } = require('../src/seeds/seedDemo');
 
 const TOTAL_USERS = DEMO_USERS.length;
@@ -48,7 +50,7 @@ after(async () => {
 });
 
 async function usersByName() {
-  const users = await User.find({}).select('+passwordHash +usernameLower').lean();
+  const users = await User.find({}).select('+passwordHash +usernameLower +email').lean();
   return Object.fromEntries(users.map((u) => [u.username, u]));
 }
 
@@ -144,16 +146,28 @@ describe('seedDemo: dữ liệu đúng spec (docs/testing-seed-spec.md)', () => 
     assert.equal(msgs[0].qrData?.isVietQR ?? false, false);
   });
 
-  test('đăng nhập được bằng tài khoản demo qua API thật', async () => {
+  test('mỗi tài khoản demo có email <username>@example.com, không trùng', async () => {
+    const users = await usersByName();
+    const emails = DEMO_USERS.map((u) => users[u.username].email);
+    assert.equal(new Set(emails).size, emails.length);
+    for (const demo of DEMO_USERS) {
+      const u = users[demo.username];
+      assert.equal(u.email, `${demo.username.toLowerCase()}@${DEMO_EMAIL_DOMAIN}`, demo.username);
+      assert.equal(u.email, demoEmailOf(demo.username));
+    }
+  });
+
+  test('đăng nhập được bằng email + mật khẩu demo qua API thật', async () => {
     for (const username of ['admin', 'demo_user']) {
-      const res = await request(app).post('/api/auth/login').send({ username, password: DEMO_PASSWORD });
+      const res = await request(app).post('/api/auth/login').send({ email: demoEmailOf(username), password: DEMO_PASSWORD });
       assert.equal(res.status, 200, username);
       assert.ok(res.body.token, username);
+      assert.equal(res.body.user.username, username);
     }
   });
 
   test('GET /api/messages trả lịch sử seed theo thứ tự cũ -> mới', async () => {
-    const login = await request(app).post('/api/auth/login').send({ username: 'demo_user', password: DEMO_PASSWORD });
+    const login = await request(app).post('/api/auth/login').send({ email: demoEmailOf('demo_user'), password: DEMO_PASSWORD });
     const users = await usersByName();
     const res = await request(app)
       .get(`/api/messages/${users.ChuTro_AnhMinh._id}`)
@@ -360,7 +374,7 @@ describe('seedDemo: kịch bản demo nhiều mức rủi ro', () => {
   test('danh sách người dùng của demo_user hiện đủ các tài khoản kịch bản kèm cờ cảnh báo', async () => {
     await mongoose.connection.db.dropDatabase();
     await seedDemo();
-    const login = await request(app).post('/api/auth/login').send({ username: 'demo_user', password: DEMO_PASSWORD });
+    const login = await request(app).post('/api/auth/login').send({ email: demoEmailOf('demo_user'), password: DEMO_PASSWORD });
     const res = await request(app).get('/api/users').set('Authorization', `Bearer ${login.body.token}`);
     assert.equal(res.status, 200);
     const names = res.body.map((u) => u.username);

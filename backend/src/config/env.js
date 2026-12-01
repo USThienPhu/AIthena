@@ -32,4 +32,11 @@ module.exports = {
   AWS_LLM_API_URL: process.env.AWS_LLM_API_URL || '',
   AWS_LLM_API_KEY: process.env.AWS_LLM_API_KEY || '',
   GOOGLE_SAFE_BROWSING_KEY: process.env.GOOGLE_SAFE_BROWSING_KEY || '',
+  // Gửi email OTP (docs/auth-spec.md mục 5). Thiếu SMTP_USER/SMTP_PASS thì mailer in mã ra console.
+  SMTP_HOST: (process.env.SMTP_HOST || 'smtp-relay.brevo.com').trim(),
+  SMTP_PORT: Number(process.env.SMTP_PORT) || 587,
+  SMTP_USER: (process.env.SMTP_USER || '').trim(),
+  SMTP_PASS: (process.env.SMTP_PASS || '').trim(),
+  MAIL_FROM_EMAIL: (process.env.MAIL_FROM_EMAIL || '').trim(),
+  MAIL_FROM_NAME: (process.env.MAIL_FROM_NAME || 'AegisAI').trim(),
 };
