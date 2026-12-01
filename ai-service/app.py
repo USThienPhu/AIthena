@@ -16,7 +16,15 @@ load_dotenv()
 
 import model_loader  # noqa: E402
 import prompt_builder  # noqa: E402
-from schemas import SCAM_TYPES, AnalyzeRequest, AnalyzeResponse, AnalyzeResult  # noqa: E402
+import simulator  # noqa: E402
+from schemas import (  # noqa: E402
+    SCAM_TYPES,
+    AnalyzeRequest,
+    AnalyzeResponse,
+    AnalyzeResult,
+    SimulateRequest,
+    SimulateResult,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("ai-service")
@@ -131,12 +139,25 @@ def run_analysis(req: AnalyzeRequest, use_playbook: bool | None = None,
     raise AnalysisFailed("invalid_json")
 
 
-@app.post("/analyze", response_model=AnalyzeResult)
-def analyze(req: AnalyzeRequest, x_api_key: Optional[str] = Header(default=None)):
+def _require_api_key(x_api_key: Optional[str]) -> None:
     expected = os.getenv("AWS_LLM_API_KEY", "")
     if not expected or x_api_key != expected:
         raise HTTPException(status_code=401, detail="UNAUTHORIZED")
+
+
+@app.post("/analyze", response_model=AnalyzeResult)
+def analyze(req: AnalyzeRequest, x_api_key: Optional[str] = Header(default=None)):
+    _require_api_key(x_api_key)
     try:
         return run_analysis(req).result
     except AnalysisFailed:
+        raise HTTPException(status_code=502, detail="LLM_UNAVAILABLE")
+
+
+@app.post("/simulate", response_model=SimulateResult)
+def simulate(req: SimulateRequest, x_api_key: Optional[str] = Header(default=None)):
+    _require_api_key(x_api_key)
+    try:
+        return simulator.run_simulation(req)
+    except simulator.SimulationFailed:
         raise HTTPException(status_code=502, detail="LLM_UNAVAILABLE")
