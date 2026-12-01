@@ -116,7 +116,7 @@ Lưu lịch sử vào MongoDB (scam_checks)
 - `blocks`: `_id`, `blockerId`, `blockedId`, `createdAt`.
 - `blacklist`: `_id`, `type` (`bank_account`/`link`/`user`), `value`, `bankBin`, `reportCount`, `status`, `reasonSummary`, `updatedAt`.
 - `scam_checks`: `_id`, `requesterId`, `targetUserId`, `conversationId`, `initialScore`, `finalScore`, `riskLevel`, `scamType`, `suspiciousSigns`, `advice`, `suggestedQuestions`, `analysisSource`, `llmScore`, `heuristicScore`, `modelId`, `latencyMs`, `userFeedback`, `createdAt`.
-- `practice_sessions` *(mở rộng)*: `_id`, `userId`, `scenarioId`, `userGuess`, `actualLabel`, `turnsCount`, `createdAt`.
+- `practice_sessions` *(mở rộng)*: `_id`, `userId`, `scenarioId`, `topicId`, `actualLabel`, `status`, `messages`, `turnsCount`, `userGuess`, `isCorrect`, `guessedAt`, `createdAt`.
 
 ## 9. Quyền riêng tư và bảo mật
 
@@ -156,5 +156,5 @@ Dự án được tổ chức theo hướng **AI-Driven Development** với các
 ## 11. Tính năng mở rộng (làm khi còn thời gian)
 
 Chừa sẵn interface `ChatPartner` và bảng `practice_sessions` trong thiết kế để bổ sung chế độ **Luyện tập nhận biết lừa đảo**:
-- Người dùng chọn kịch bản (giả danh công an, đầu tư, việc làm online, bình thường...) và chat thử với chatbot mô phỏng.
-- Giao diện có nút **"Khả năng lừa đảo"** / **"Khả năng không lừa đảo"** để người dùng đoán và xem giải thích chi tiết sau khi kết thúc.
+- Mỗi lần bắt đầu, hệ thống chọn ngẫu nhiên một kịch bản (giả danh công an, đầu tư, việc làm online, bình thường...) và người dùng chat thử với chatbot mô phỏng mà không biết trước đáp án.
+- Giao diện có nút **"Gửi nhận định"** mở hộp thoại hai lựa chọn **"Khả năng lừa đảo"** / **"Khả năng không lừa đảo"** để người dùng đoán và xem giải thích chi tiết sau khi kết thúc.
