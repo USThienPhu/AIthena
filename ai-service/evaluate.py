@@ -38,6 +38,7 @@ def to_analyze_request(inp: dict) -> dict:
                     "url": str(l.get("url", "")),
                     "flags": l.get("flags") or [],
                     "safe_browsing_flagged": bool(l.get("safe_browsing_flagged")),
+                    "official_domain": bool(l.get("official_domain")),
                     "sender": l.get("sender") or "target",
                     "in_blacklist": bool(l.get("inBlacklist")),
                     "blacklist_pending": bool(l.get("blacklistPending")),

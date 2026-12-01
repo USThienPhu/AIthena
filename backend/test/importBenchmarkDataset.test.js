@@ -27,7 +27,7 @@ test('convertRecord đổi schema phish và tính flags cho link', async () => {
   assert.equal(r.is_injection, false);
   assert.deepEqual(r.input.links[0], {
     url: 'http://m0mo-xacminh.xyz', flags: ['suspicious_tld', 'typosquatting'], safe_browsing_flagged: false,
-    sender: 'target', inBlacklist: false, blacklistPending: false,
+    official_domain: false, sender: 'target', inBlacklist: false, blacklistPending: false,
   });
   assert.equal(r.input.qrTransfers[0].accountNumber, '123');
   assert.equal(r.input.qrTransfers[0].inBlacklist, true);

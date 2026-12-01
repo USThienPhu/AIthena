@@ -69,7 +69,7 @@ def test_to_analyze_request():
     )
     assert req["target_report_count"] == 0
     assert req["extracted_signals"]["links"][0] == {
-        "url": "u", "flags": [], "safe_browsing_flagged": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
+        "url": "u", "flags": [], "safe_browsing_flagged": False, "official_domain": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
     }
     assert req["extracted_signals"]["qr_transfers"][0]["account_number"] == "1"
     assert req["extracted_signals"]["qr_transfers"][0]["sender"] == "target"

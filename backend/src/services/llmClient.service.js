@@ -37,6 +37,7 @@ function toAnalyzeRequest(input) {
         url: String(l.url ?? ''),
         flags: l.flags || [],
         safe_browsing_flagged: Boolean(l.safe_browsing_flagged),
+        official_domain: Boolean(l.official_domain),
         sender: l.sender || 'target',
         in_blacklist: Boolean(l.inBlacklist),
         blacklist_pending: Boolean(l.blacklistPending),

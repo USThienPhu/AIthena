@@ -44,7 +44,7 @@ describe('toAnalyzeRequest', () => {
       target_report_count: 0,
       messages: [{ sender: 'target', text: 'hi' }],
       extracted_signals: {
-        links: [{ url: 'http://a.xyz', flags: ['suspicious_tld'], safe_browsing_flagged: false, sender: 'target', in_blacklist: true, blacklist_pending: false }],
+        links: [{ url: 'http://a.xyz', flags: ['suspicious_tld'], safe_browsing_flagged: false, official_domain: false, sender: 'target', in_blacklist: true, blacklist_pending: false }],
         qr_transfers: [{ bank_name: '', account_number: '123', amount: null, purpose: '', sender: 'user', in_blacklist: false, blacklist_pending: true }],
       },
     });
@@ -196,4 +196,9 @@ describe('analyzeConversation', () => {
     assert.equal(r.riskScore, 90);
     assert.equal(r.riskLevel, 'high');
   });
+});
+
+test('toAnalyzeRequest chuyển official_domain sang ai-service', () => {
+  const req = toAnalyzeRequest({ targetUsername: 'x', messages: [], links: [{ url: 'https://viettel.vn', official_domain: true }], qrTransfers: [] });
+  assert.equal(req.extracted_signals.links[0].official_domain, true);
 });

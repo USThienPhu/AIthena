@@ -31,6 +31,7 @@ class LinkSignal(BaseModel):
     url: str
     flags: list[str] = []
     safe_browsing_flagged: bool = False
+    official_domain: bool = False
     sender: Sender = "target"
     in_blacklist: bool = False
     blacklist_pending: bool = False
