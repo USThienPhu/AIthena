@@ -11,6 +11,7 @@ import ChatPage from './pages/ChatPage';
 import AdminPage from './pages/AdminPage';
 import TipsPage from './pages/TipsPage';
 import HistoryPage from './pages/HistoryPage';
+import PracticePage from './pages/PracticePage';
 
 /*
  * LƯU Ý CHO AI AGENT CỦA TV1 VÀ TV3 (đọc trước khi sửa file này):
@@ -55,6 +56,7 @@ export function AppRoutes() {
             <Route path="/" element={<ChatPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/tips" element={<TipsPage />} />
+            <Route path="/practice" element={<PracticePage />} />
           </Route>
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<AdminPage />} />
