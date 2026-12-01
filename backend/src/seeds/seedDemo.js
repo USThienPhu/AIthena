@@ -7,7 +7,7 @@
 //
 // Chạy lại nhiều lần không lỗi (idempotent):
 //   - Tài khoản demo được upsert theo usernameLower: giữ nguyên _id, đặt lại email <username>@example.com,
-//     mật khẩu 123456, role, reportCount, isFlagged. Đăng nhập bằng email + mật khẩu, không cần OTP.
+//     mật khẩu 123456, role, reportCount, isFlagged. Đăng nhập bằng email + mật khẩu.
 //   - Mục Blacklist mẫu được upsert theo { type, value } (kể cả trạng thái, nên mục "pending" luôn quay về "pending").
 //   - Các hội thoại mẫu được xóa rồi tạo lại.
 //   - Chặn, báo cáo và lịch sử kiểm tra lừa đảo GIỮA CÁC TÀI KHOẢN DEMO với nhau bị xóa, để TC-01..TC-06 chạy lại từ đầu.
@@ -28,8 +28,7 @@ const { makeConversationId } = require('../utils/conversation');
 
 const DEMO_PASSWORD = '123456';
 // Email đăng nhập của tài khoản demo: <username chữ thường>@example.com. example.com là tên miền dành riêng
-// cho ví dụ (RFC 2606), không ai nhận được thư ở đó, nên tài khoản demo được đánh dấu isDemoAccount
-// và đăng nhập không cần bước OTP (docs/auth-spec.md mục 3.3).
+// cho ví dụ (RFC 2606), không ai nhận được thư ở đó. Seed tạo thẳng tài khoản nên không qua bước OTP đăng ký.
 const DEMO_EMAIL_DOMAIN = 'example.com';
 const BCRYPT_COST = 10; // khớp auth.routes.js
 const MAIN_USER = 'demo_user'; // tên hiển thị trong hội thoại: "Minh"
@@ -421,7 +420,6 @@ async function upsertUsers() {
           username: demo.username,
           usernameLower: lowerOf(demo.username),
           email: demoEmailOf(demo.username),
-          isDemoAccount: true,
           passwordHash,
           role: demo.role,
           reportCount: demo.reportCount,
@@ -555,7 +553,7 @@ async function main(argv = process.argv.slice(2)) {
     const pending = DEMO_BLACKLIST.filter((b) => b.status === 'pending').length;
     console.log('[seed] Xong:');
     console.log(
-      `  - ${Object.keys(result.users).length} tài khoản demo, đăng nhập bằng email dưới đây + mật khẩu ${DEMO_PASSWORD} (không cần OTP):`
+      `  - ${Object.keys(result.users).length} tài khoản demo, đăng nhập bằng email dưới đây + mật khẩu ${DEMO_PASSWORD}:`
     );
     for (const username of Object.keys(result.users)) {
       console.log(`      ${demoEmailOf(username).padEnd(36)} (tên hiển thị: ${username})`);

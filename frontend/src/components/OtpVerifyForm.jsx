@@ -9,11 +9,11 @@ import TextField from './TextField';
 const FIELD_ERROR_CODES = ['OTP_INVALID', 'OTP_TOO_MANY_ATTEMPTS', 'OTP_EXPIRED'];
 
 /**
- * Bước nhập mã OTP 6 số dùng chung cho đăng ký và đăng nhập (docs/auth-spec.md mục 6).
+ * Bước nhập mã OTP 6 số xác minh email khi đăng ký (docs/auth-spec.md mục 6).
  * pending: dữ liệu server trả ở bước 1 { email, expiresInSeconds, resendAfterSeconds }.
  * onVerify(otp): gọi API xác nhận; ném lỗi axios nếu thất bại.
  */
-export default function OtpVerifyForm({ pending, purpose, onVerify, onBack, backLabel }) {
+export default function OtpVerifyForm({ pending, onVerify, onBack, backLabel }) {
   const { resendOtp } = useAuth();
   const [otp, setOtp] = useState('');
   const [fieldError, setFieldError] = useState('');
@@ -67,7 +67,7 @@ export default function OtpVerifyForm({ pending, purpose, onVerify, onBack, back
     setFormError('');
     setNotice('');
     try {
-      const data = await resendOtp(pending.email, purpose);
+      const data = await resendOtp(pending.email);
       setCooldown(data.resendAfterSeconds ?? 60);
       setOtp('');
       setFieldError('');
@@ -116,7 +116,7 @@ export default function OtpVerifyForm({ pending, purpose, onVerify, onBack, back
       )}
 
       <TextField
-        id={`${purpose}-otp`}
+        id="register-otp"
         label="Mã xác nhận"
         hint="Không chia sẻ mã này với bất kỳ ai."
         inputRef={otpRef}

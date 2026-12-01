@@ -35,7 +35,7 @@ Kiểm tra PM2 đang chạy đúng file: `pm2 describe <tên-app>` → mục `sc
 | `AWS_LLM_API_URL`, `AWS_LLM_API_KEY` | URL và key của `ai-service` (TV1) |
 | `GOOGLE_SAFE_BROWSING_KEY` | Tùy chọn |
 | `SMTP_HOST`, `SMTP_PORT` | `smtp-relay.brevo.com`, `587` (EC2 chặn cổng 25 nhưng không chặn 587) |
-| `SMTP_USER`, `SMTP_PASS` | SMTP login (`xxxxxx@smtp-brevo.com`) và SMTP key (`xsmtpsib-...`) của Brevo. **Bắt buộc ở production**: thiếu thì server không gửi email mà chỉ in mã OTP vào `pm2 logs`, người dùng thật không đăng ký được |
+| `SMTP_USER`, `SMTP_PASS` | SMTP login (`xxxxxx@smtp-brevo.com`) và SMTP key (`xsmtpsib-...`) của Brevo. **Bắt buộc ở production**: thiếu thì server không gửi email mà chỉ in mã OTP đăng ký vào `pm2 logs`, người dùng thật không đăng ký được (đăng nhập vẫn bình thường) |
 | `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | `no-reply@thaithienphu.id.vn`, `AegisAI`. Domain phải được xác thực trên Brevo |
 
 `TRUST_PROXY` là biến mới. Đặt sai (ví dụ `true`) thì server từ chối khởi động và in lý do trong `pm2 logs`. Để trống thì coi là `0`.
@@ -119,6 +119,6 @@ Sau đó thử trên giao diện Vercel: đăng nhập, mở chat 2 trình duy�
 
 ## 8. Việc cần theo dõi (ngoài phạm vi TV2)
 
-- **Đăng nhập/đăng ký đã có giới hạn theo IP** (`docs/auth-spec.md` mục 3.6): 20 email OTP và 30 lần thất bại mỗi 15 phút. Giới hạn chỉ đúng khi `TRUST_PROXY` đã đặt đúng. Nếu BGK dùng chung Wi-Fi, họ chung một IP; tài khoản demo không gửi email nên không bị tính vào giới hạn email.
+- **Đăng nhập/đăng ký đã có giới hạn theo IP** (`docs/auth-spec.md` mục 3.5): 20 email OTP đăng ký và 30 lần thất bại mỗi 15 phút. Giới hạn chỉ đúng khi `TRUST_PROXY` đã đặt đúng. Nếu BGK dùng chung Wi-Fi, họ chung một IP; đăng nhập không gửi email nên chỉ lần sai mật khẩu bị tính.
 - `rateLimit.js` của TV3 (10 req/phút cho scam-check) hiện chỉ là TODO. Nên đếm theo `req.user.id` thay vì IP, vì nhiều người dùng chung một IP (mạng công ty, trường học).
 - `ai-service/` (TV1): kiểm tra nó chạy ở đâu bằng `pm2 list` và `sudo ss -tlnp`. `AWS_LLM_API_URL` phải truy cập được từ EC2 của backend.

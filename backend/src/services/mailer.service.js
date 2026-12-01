@@ -6,12 +6,10 @@ const env = require('../config/env');
 
 const SUBJECTS = {
   register: 'Mã xác nhận đăng ký AegisAI',
-  login: 'Mã đăng nhập AegisAI',
 };
 
 const INTROS = {
   register: 'Bạn vừa đăng ký tài khoản AegisAI bằng email này. Mã xác nhận của bạn là:',
-  login: 'Có người vừa đăng nhập tài khoản AegisAI của bạn bằng đúng mật khẩu. Mã đăng nhập của bạn là:',
 };
 
 let transporter = null;
@@ -67,14 +65,11 @@ async function deliver({ to, subject, text, html, devLog }) {
   });
 }
 
-/** Gửi mã OTP 6 số. purpose: 'register' | 'login'. */
+/** Gửi mã OTP 6 số để xác minh email khi đăng ký. purpose: 'register'. */
 async function sendOtpEmail({ to, username, otp, purpose, expiresInMinutes }) {
   const warning =
     'Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên AegisAI, MoMo hay ngân hàng.';
-  const ignore =
-    purpose === 'login'
-      ? 'Nếu không phải bạn, hãy đổi mật khẩu ngay vì mật khẩu của bạn có thể đã bị lộ.'
-      : 'Nếu bạn không đăng ký, hãy bỏ qua email này.';
+  const ignore = 'Nếu bạn không đăng ký, hãy bỏ qua email này.';
 
   await deliver({
     to,

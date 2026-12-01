@@ -50,7 +50,7 @@ after(async () => {
 });
 
 async function usersByName() {
-  const users = await User.find({}).select('+passwordHash +usernameLower +email +isDemoAccount').lean();
+  const users = await User.find({}).select('+passwordHash +usernameLower +email').lean();
   return Object.fromEntries(users.map((u) => [u.username, u]));
 }
 
@@ -146,7 +146,7 @@ describe('seedDemo: dữ liệu đúng spec (docs/testing-seed-spec.md)', () => 
     assert.equal(msgs[0].qrData?.isVietQR ?? false, false);
   });
 
-  test('mỗi tài khoản demo có email <username>@example.com, không trùng, đánh dấu isDemoAccount', async () => {
+  test('mỗi tài khoản demo có email <username>@example.com, không trùng', async () => {
     const users = await usersByName();
     const emails = DEMO_USERS.map((u) => users[u.username].email);
     assert.equal(new Set(emails).size, emails.length);
@@ -154,11 +154,10 @@ describe('seedDemo: dữ liệu đúng spec (docs/testing-seed-spec.md)', () => 
       const u = users[demo.username];
       assert.equal(u.email, `${demo.username.toLowerCase()}@${DEMO_EMAIL_DOMAIN}`, demo.username);
       assert.equal(u.email, demoEmailOf(demo.username));
-      assert.equal(u.isDemoAccount, true, demo.username);
     }
   });
 
-  test('đăng nhập được bằng email + mật khẩu demo qua API thật, không cần OTP', async () => {
+  test('đăng nhập được bằng email + mật khẩu demo qua API thật', async () => {
     for (const username of ['admin', 'demo_user']) {
       const res = await request(app).post('/api/auth/login').send({ email: demoEmailOf(username), password: DEMO_PASSWORD });
       assert.equal(res.status, 200, username);

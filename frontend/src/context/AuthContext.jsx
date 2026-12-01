@@ -57,23 +57,10 @@ export function AuthProvider({ children }) {
     };
   }, [logout]);
 
-  // Bước 1 đăng nhập. Server trả 202 { otpRequired, email, expiresInSeconds, resendAfterSeconds } khi cần nhập mã OTP,
-  // hoặc 200 { token, user } với tài khoản demo. Trả về dữ liệu chờ OTP, hoặc null nếu đã đăng nhập xong.
+  // Đăng nhập bằng email + mật khẩu, không cần OTP.
   const login = useCallback(
     async (email, password) => {
       const { data } = await axiosInstance.post('/auth/login', { email, password });
-      if (data.token) {
-        startSession(data.token, data.user);
-        return null;
-      }
-      return data;
-    },
-    [startSession]
-  );
-
-  const verifyLogin = useCallback(
-    async (email, otp) => {
-      const { data } = await axiosInstance.post('/auth/login/verify', { email, otp });
       startSession(data.token, data.user);
       return data.user;
     },
@@ -96,8 +83,9 @@ export function AuthProvider({ children }) {
     [startSession]
   );
 
-  const resendOtp = useCallback(async (email, purpose) => {
-    const { data } = await axiosInstance.post('/auth/otp/resend', { email, purpose });
+  // Gửi lại mã OTP đăng ký.
+  const resendOtp = useCallback(async (email) => {
+    const { data } = await axiosInstance.post('/auth/otp/resend', { email });
     return data;
   }, []);
 
@@ -108,13 +96,12 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(session.token && session.user),
       loading,
       login,
-      verifyLogin,
       register,
       verifyRegister,
       resendOtp,
       logout,
     }),
-    [session, loading, login, verifyLogin, register, verifyRegister, resendOtp, logout]
+    [session, loading, login, register, verifyRegister, resendOtp, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

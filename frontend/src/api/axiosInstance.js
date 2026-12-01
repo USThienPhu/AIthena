@@ -11,7 +11,6 @@ const axiosInstance = axios.create({
 // Các endpoint của form đăng nhập / đăng ký: 401 ở đây là nhập sai thông tin, không phải phiên hết hạn.
 const CREDENTIAL_ENDPOINTS = [
   '/auth/login',
-  '/auth/login/verify',
   '/auth/register',
   '/auth/register/verify',
   '/auth/otp/resend',

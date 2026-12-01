@@ -7,26 +7,15 @@ import { validateEmail, validateLoginPassword } from '../utils/authValidation';
 import AuthLayout from '../components/AuthLayout';
 import TextField from '../components/TextField';
 import PasswordField from '../components/PasswordField';
-import OtpVerifyForm from '../components/OtpVerifyForm';
 
-const footer = (
-  <>
-    Chưa có tài khoản?{' '}
-    <Link to="/register" className="font-semibold text-brand-primary hover:text-brand-hover">
-      Đăng ký
-    </Link>
-  </>
-);
-
-// Bước 1: email + mật khẩu. Bước 2: mã OTP gửi về email (tài khoản demo bỏ qua bước 2).
+// Đăng nhập bằng email + mật khẩu (docs/auth-spec.md mục 3.4). Không cần OTP.
 export default function LoginPage() {
-  const { login, verifyLogin } = useAuth();
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [pending, setPending] = useState(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
@@ -46,22 +35,11 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      const otpStep = await login(email.trim(), password);
-      if (otpStep) {
-        setPending(otpStep);
-        setSubmitting(false);
-      }
+      await login(email.trim(), password);
     } catch (error) {
       setServerError(getErrorMessage(error, 'Đăng nhập không thành công. Vui lòng thử lại.'));
       setSubmitting(false);
     }
-  }
-
-  function handleBack() {
-    setPending(null);
-    setPassword('');
-    // Đợi form bước 1 hiện lại rồi mới focus.
-    setTimeout(() => passwordRef.current?.focus(), 0);
   }
 
   function handleChange(setter, field) {
@@ -72,22 +50,19 @@ export default function LoginPage() {
     };
   }
 
-  if (pending) {
-    return (
-      <AuthLayout title="Nhập mã đăng nhập" subtitle="Bước cuối để xác nhận đúng là bạn đang đăng nhập." footer={footer}>
-        <OtpVerifyForm
-          pending={pending}
-          purpose="login"
-          onVerify={(otp) => verifyLogin(pending.email, otp)}
-          onBack={handleBack}
-          backLabel="Quay lại"
-        />
-      </AuthLayout>
-    );
-  }
-
   return (
-    <AuthLayout title="Đăng nhập" subtitle="Đăng nhập để nhắn tin và kiểm tra lừa đảo bằng AI." footer={footer}>
+    <AuthLayout
+      title="Đăng nhập"
+      subtitle="Đăng nhập để nhắn tin và kiểm tra lừa đảo bằng AI."
+      footer={
+        <>
+          Chưa có tài khoản?{' '}
+          <Link to="/register" className="font-semibold text-brand-primary hover:text-brand-hover">
+            Đăng ký
+          </Link>
+        </>
+      }
+    >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {serverError && (
           <div

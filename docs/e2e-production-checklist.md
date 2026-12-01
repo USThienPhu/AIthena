@@ -60,7 +60,7 @@ Lệnh chạy trong thư mục `backend/`, ở nơi có `MONGODB_URI` trỏ đ�
 
 ## 2. Chuẩn bị trước E2E
 
-- [ ] Đăng nhập `demo_user@example.com` / `123456` trên `<FE_URL>` (tài khoản demo không cần OTP). Vào được `/` và thấy danh sách 11 tài khoản kịch bản.
+- [ ] Đăng nhập `demo_user@example.com` / `123456` trên `<FE_URL>`. Vào được `/` và thấy danh sách 11 tài khoản kịch bản.
 - [ ] Thanh điều hướng có `Tin nhắn`, `Lịch sử`, `Mẹo an toàn`, và **không** có `Quản trị` (chỉ tài khoản admin mới thấy mục này).
 - [ ] F12 → Network: request tới `<API_URL>/api/...` trả `200`. F12 → Network → WS: kết nối Socket.IO ở trạng thái `101` (WSS).
 

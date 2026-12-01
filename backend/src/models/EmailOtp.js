@@ -5,18 +5,16 @@ const mongoose = require('mongoose');
 const emailOtpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
-    purpose: { type: String, enum: ['register', 'login'], required: true },
+    purpose: { type: String, enum: ['register'], required: true }, // OTP chỉ dùng khi đăng ký
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0 },
     expiresAt: { type: Date, required: true }, // mã hết hiệu lực
     lastSentAt: { type: Date, required: true }, // để chặn gửi lại quá nhanh
-    // purpose = 'register': thông tin tài khoản sẽ tạo sau khi xác nhận.
+    // Thông tin tài khoản sẽ tạo sau khi xác nhận.
     // emailTaken = true khi email đã có tài khoản: không gửi mã, xác nhận luôn báo sai mã.
     username: { type: String },
     passwordHash: { type: String },
     emailTaken: { type: Boolean, default: false },
-    // purpose = 'login'
-    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true, collection: 'email_otps' }
 );

@@ -207,118 +207,26 @@ describe('Điều hướng và phân quyền', () => {
 });
 
 describe('Trang đăng nhập', () => {
-  it('đúng email + mật khẩu: chuyển sang bước nhập mã, nhập đúng mã thì lưu JWT và vào trang chat', async () => {
-    const calls = mockApi({
-      'POST /auth/login': () => otpPending('a@gmail.com'),
-      'POST /auth/login/verify': () => ({ data: { token: 'jwt-123', user: USER } }),
-    });
+  it('đúng email + mật khẩu: gửi đúng body, lưu JWT và vào thẳng trang chat (không hỏi mã)', async () => {
+    const calls = mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-123', user: USER } }) });
     renderApp('/login');
 
     await fillLogin('  A@gmail.com ', 'password123');
-
-    expect(await screen.findByRole('heading', { name: 'Nhập mã đăng nhập' })).toBeInTheDocument();
-    expect(screen.getByText('a@gmail.com')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mã xác nhận')).toHaveFocus();
-    expect(screen.getByLabelText('Mã xác nhận')).toHaveAttribute('autocomplete', 'one-time-code');
-    expect(localStorage.getItem('aegisai_token')).toBeNull();
-
-    await fillOtp('123 456');
 
     expect(
       await screen.findByRole('heading', { name: 'Chọn một cuộc trò chuyện để bắt đầu' })
     ).toBeInTheDocument();
     expect(calls[0].body).toEqual({ email: 'A@gmail.com', password: 'password123' });
-    expect(calls[1].body).toEqual({ email: 'a@gmail.com', otp: '123456' });
+    expect(screen.queryByLabelText('Mã xác nhận')).not.toBeInTheDocument();
     expect(localStorage.getItem('aegisai_token')).toBe('jwt-123');
   });
 
-  it('tài khoản demo (server trả token ngay): vào thẳng trang chat, không hỏi mã', async () => {
-    mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-demo', user: USER } }) });
-    renderApp('/login');
-
-    await fillLogin('demo_user@example.com', '123456');
-
-    expect(
-      await screen.findByRole('heading', { name: 'Chọn một cuộc trò chuyện để bắt đầu' })
-    ).toBeInTheDocument();
-    expect(localStorage.getItem('aegisai_token')).toBe('jwt-demo');
-  });
-
-  it('sai mã: lỗi hiện dưới ô nhập mã, ô được xóa để nhập lại', async () => {
-    mockApi({
-      'POST /auth/login': () => otpPending('a@gmail.com'),
-      'POST /auth/login/verify': () => ({
-        status: 400,
-        data: { message: 'Mã xác nhận không đúng. Bạn còn 4 lần thử.', code: 'OTP_INVALID' },
-      }),
-    });
-    renderApp('/login');
-    await fillLogin('a@gmail.com', 'password123');
-
-    await fillOtp('000000');
-
-    expect(await screen.findByText('Mã xác nhận không đúng. Bạn còn 4 lần thử.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Mã xác nhận')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Mã xác nhận')).toHaveValue('');
-    expect(localStorage.getItem('aegisai_token')).toBeNull();
-  });
-
-  it('mã chưa đủ 6 số: báo lỗi và không gọi server', async () => {
-    const calls = mockApi({ 'POST /auth/login': () => otpPending('a@gmail.com') });
-    renderApp('/login');
-    await fillLogin('a@gmail.com', 'password123');
-
-    await fillOtp('12');
-
-    expect(screen.getByText('Mã xác nhận gồm 6 chữ số.')).toBeInTheDocument();
-    expect(calls).toHaveLength(1);
-  });
-
-  it('nút Gửi lại mã bị khóa và đếm ngược trong 60 giây đầu', async () => {
-    mockApi({ 'POST /auth/login': () => otpPending('a@gmail.com') });
-    renderApp('/login');
-    await fillLogin('a@gmail.com', 'password123');
-
-    expect(await screen.findByRole('button', { name: /^Gửi lại mã sau \d+ giây$/ })).toBeDisabled();
-  });
-
-  it('hết thời gian chờ thì gửi lại được mã và báo đã gửi', async () => {
-    const calls = mockApi({
-      'POST /auth/login': () => ({ ...otpPending('a@gmail.com'), data: { ...otpPending('a@gmail.com').data, resendAfterSeconds: 0 } }),
-      'POST /auth/otp/resend': () => otpPending('a@gmail.com'),
-    });
-    renderApp('/login');
-    await fillLogin('a@gmail.com', 'password123');
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Gửi lại mã' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Đã gửi mã mới. Vui lòng kiểm tra hộp thư.');
-    expect(calls[1].body).toEqual({ email: 'a@gmail.com', purpose: 'login' });
-    expect(screen.getByRole('button', { name: /^Gửi lại mã sau \d+ giây$/ })).toBeDisabled();
-  });
-
-  it('nút Quay lại đưa về form email + mật khẩu, giữ email đã nhập', async () => {
-    mockApi({ 'POST /auth/login': () => otpPending('a@gmail.com') });
-    renderApp('/login');
-    await fillLogin('a@gmail.com', 'password123');
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Quay lại' }));
-
-    expect(screen.getByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Email')).toHaveValue('a@gmail.com');
-    expect(screen.getByLabelText('Mật khẩu')).toHaveValue('');
-  });
-
   it('đăng nhập khi đang mở dở /history thì quay lại /history', async () => {
-    mockApi({
-      'POST /auth/login': () => otpPending('a@gmail.com'),
-      'POST /auth/login/verify': () => ({ data: { token: 'jwt-123', user: USER } }),
-    });
+    mockApi({ 'POST /auth/login': () => ({ data: { token: 'jwt-123', user: USER } }) });
     renderApp('/history');
     await screen.findByRole('heading', { name: 'Đăng nhập' });
 
     await fillLogin('a@gmail.com', 'password123');
-    await fillOtp('123456');
 
     expect(await screen.findByRole('heading', { name: 'Lịch sử kiểm tra' })).toBeInTheDocument();
   });
@@ -445,7 +353,7 @@ describe('Trang đăng ký', () => {
     expect(localStorage.getItem('aegisai_token')).toBe('jwt-moi');
   });
 
-  it('gửi lại mã đăng ký dùng purpose "register"', async () => {
+  it('gửi lại mã đăng ký gửi đúng email', async () => {
     const calls = mockApi({
       'POST /auth/register': () => ({
         status: 202,
@@ -459,7 +367,7 @@ describe('Trang đăng ký', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Gửi lại mã' }));
 
     await screen.findByRole('status');
-    expect(calls[1].body).toEqual({ email: 'nguyen.a@gmail.com', purpose: 'register' });
+    expect(calls[1].body).toEqual({ email: 'nguyen.a@gmail.com' });
   });
 
   it('gửi lại mã quá sớm (429): hiện lỗi và đếm ngược theo server', async () => {

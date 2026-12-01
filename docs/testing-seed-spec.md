@@ -7,14 +7,14 @@ Tài liệu này mô tả chi tiết script `server/src/seeds/seedDemo.js` và b
   - `npm run seed -- --dry-run`: chỉ in database đích (host + tên database, không in mật khẩu) và những gì sẽ bị xóa hoặc ghi đè, không ghi gì.
   - Database không phải local (ví dụ Atlas) bắt buộc thêm `--yes`: `npm run seed -- --yes`. Thiếu cờ này script dừng lại để tránh seed nhầm database.
 - **Tính Idempotent:** Trước khi tạo dữ liệu demo, xóa sạch dữ liệu cũ của các user demo (hoặc dùng `findOneAndUpdate` với `upsert`) để chạy lại nhiều lần không bị lỗi trùng khóa `username`.
-  - Cách làm hiện tại: tài khoản upsert theo `usernameLower` (giữ `_id`, đặt lại `email`, `isDemoAccount`, mật khẩu, `role`, `reportCount`, `isFlagged`); Blacklist upsert theo `{ type, value }` (kể cả `status`, nên mục `pending` quay về `pending`); các hội thoại mẫu được xóa rồi tạo lại; chặn, báo cáo và lịch sử kiểm tra **giữa các tài khoản demo với nhau** bị xóa. Dữ liệu của người dùng khác không bị đụng tới.
+  - Cách làm hiện tại: tài khoản upsert theo `usernameLower` (giữ `_id`, đặt lại `email`, mật khẩu, `role`, `reportCount`, `isFlagged`); Blacklist upsert theo `{ type, value }` (kể cả `status`, nên mục `pending` quay về `pending`); các hội thoại mẫu được xóa rồi tạo lại; chặn, báo cáo và lịch sử kiểm tra **giữa các tài khoản demo với nhau** bị xóa. Dữ liệu của người dùng khác không bị đụng tới.
   - Chạy lại `npm run seed` sau mỗi lượt test để đưa dữ liệu về trạng thái ban đầu trước buổi demo.
 - **Nội dung đầy đủ** của tất cả hội thoại nằm trong `DEMO_SCENARIOS` của `seedDemo.js`. Spec này ghi tóm tắt và nguyên văn 3 hội thoại gốc (mục 1.3).
 
 ### 1.1. Tài khoản tạo sẵn (13 tài khoản, mật khẩu `123456`)
 `demo_user` (tên gọi trong hội thoại là "Minh") có sẵn một cuộc trò chuyện với mỗi tài khoản kịch bản. Kịch bản sắp theo điểm rủi ro mục tiêu từ cao xuống thấp.
 
-**Đăng nhập bằng email** `<username viết thường>@example.com` + mật khẩu `123456`, ví dụ `demo_user@example.com`, `admin@example.com`, `hotro_momo_247@example.com`. `example.com` là tên miền dành riêng cho ví dụ (RFC 2606), không nhận được thư, nên seed đặt `isDemoAccount: true` và các tài khoản này **không phải nhập OTP** (`auth-spec.md` mục 3.3). Tài khoản người dùng tự đăng ký vẫn phải qua OTP. `npm run seed` in đầy đủ danh sách email khi chạy xong.
+**Đăng nhập bằng email** `<username viết thường>@example.com` + mật khẩu `123456`, ví dụ `demo_user@example.com`, `admin@example.com`, `hotro_momo_247@example.com`. `example.com` là tên miền dành riêng cho ví dụ (RFC 2606), không nhận được thư. Seed ghi thẳng tài khoản vào database nên không qua bước OTP đăng ký (`auth-spec.md` mục 1). `npm run seed` in đầy đủ danh sách email khi chạy xong.
 
 | Username | Role | `reportCount` | `isFlagged` | Mức mục tiêu | Tình huống và tín hiệu chính |
 |---|---|---|---|---|---|

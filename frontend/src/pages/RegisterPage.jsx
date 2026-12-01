@@ -104,7 +104,6 @@ export default function RegisterPage() {
       <AuthLayout title="Xác nhận email" subtitle="Nhập mã để hoàn tất tạo tài khoản." footer={footer}>
         <OtpVerifyForm
           pending={pending}
-          purpose="register"
           onVerify={handleVerify}
           onBack={handleBack}
           backLabel="Đổi thông tin"

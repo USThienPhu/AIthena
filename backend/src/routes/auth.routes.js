@@ -11,8 +11,8 @@ const { authMiddleware, signToken } = require('../middlewares/auth');
 const { otpEmailRateLimit, authFailureRateLimit } = require('../middlewares/rateLimit');
 
 // auth.routes được mount tại /api (docs/auth-spec.md mục 3):
-//   POST /api/auth/register, /api/auth/register/verify, /api/auth/login, /api/auth/login/verify,
-//   /api/auth/otp/resend; GET /api/auth/me, /api/users
+//   POST /api/auth/register, /api/auth/register/verify, /api/auth/otp/resend, /api/auth/login;
+//   GET /api/auth/me, /api/users
 
 const router = express.Router();
 
@@ -23,7 +23,7 @@ const PASSWORD_MAX_BYTES = 72; // bcrypt chỉ dùng tối đa 72 byte đầu c�
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_MAX_LENGTH = 254;
 const OTP_PATTERN = /^\d{6}$/;
-const OTP_PURPOSES = ['register', 'login'];
+const OTP_PURPOSE = 'register'; // OTP chỉ dùng để xác minh email khi đăng ký
 
 const OTP_TTL_MS = 5 * 60 * 1000; // mã có hiệu lực 5 phút
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // tối thiểu 60 giây giữa hai lần gửi cho cùng một email
@@ -261,8 +261,8 @@ router.post('/auth/register/verify', authFailureRateLimit, async (req, res, next
   }
 });
 
-// Bước 1 đăng nhập: đúng email + mật khẩu thì gửi mã OTP. Tài khoản demo của seed nhận token ngay.
-router.post('/auth/login', authFailureRateLimit, otpEmailRateLimit, async (req, res, next) => {
+// Đăng nhập: đúng email + mật khẩu thì cấp JWT ngay, không cần OTP (email đã được xác minh lúc đăng ký).
+router.post('/auth/login', authFailureRateLimit, async (req, res, next) => {
   try {
     const { password } = req.body ?? {};
     const email = normalizeEmail(req.body?.email);
@@ -273,47 +273,11 @@ router.post('/auth/login', authFailureRateLimit, otpEmailRateLimit, async (req, 
       return invalidCredentials();
     }
 
-    const user = await User.findOne({ email }).select('+passwordHash +isDemoAccount');
+    const user = await User.findOne({ email }).select('+passwordHash');
     const passwordOk = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
 
     if (!user || !passwordOk) {
       return invalidCredentials();
-    }
-
-    if (user.isDemoAccount) {
-      return res.status(200).json({ token: signToken(user), user: sessionUser(user) });
-    }
-
-    const record = await issueOtp(res, {
-      email,
-      purpose: 'login',
-      fields: { userId: user._id },
-      send: (code) =>
-        mailer.sendOtpEmail({
-          to: email,
-          username: user.username,
-          otp: code,
-          purpose: 'login',
-          expiresInMinutes: OTP_TTL_MS / 60000,
-        }),
-    });
-
-    return res.status(202).json(otpPendingBody(email, record));
-  } catch (err) {
-    return next(err);
-  }
-});
-
-// Bước 2 đăng nhập: đúng mã thì cấp JWT.
-router.post('/auth/login/verify', authFailureRateLimit, async (req, res, next) => {
-  try {
-    const email = normalizeEmail(req.body?.email);
-    const record = await consumeOtp(res, { email, purpose: 'login', otp: req.body?.otp });
-    if (!record) return undefined;
-
-    const user = await User.findById(record.userId);
-    if (!user) {
-      return otpError(res, 'OTP_EXPIRED', 'Mã xác nhận đã hết hạn. Vui lòng đăng nhập lại.');
     }
 
     return res.status(200).json({ token: signToken(user), user: sessionUser(user) });
@@ -322,22 +286,19 @@ router.post('/auth/login/verify', authFailureRateLimit, async (req, res, next) =
   }
 });
 
-// Gửi lại mã cho phiên đăng ký / đăng nhập đang chờ xác nhận.
+// Gửi lại mã cho phiên đăng ký đang chờ xác nhận.
 router.post('/auth/otp/resend', otpEmailRateLimit, async (req, res, next) => {
   try {
     const email = normalizeEmail(req.body?.email);
-    const { purpose } = req.body ?? {};
-    if (!isValidEmail(email) || !OTP_PURPOSES.includes(purpose)) {
+    const purpose = OTP_PURPOSE;
+    if (!isValidEmail(email)) {
       return res.status(400).json({ message: 'Yêu cầu gửi lại mã không hợp lệ.', code: 'INVALID_INPUT' });
     }
 
     const existing = await EmailOtp.findOne({ email, purpose });
     if (!existing) {
       return res.status(400).json({
-        message:
-          purpose === 'login'
-            ? 'Phiên xác nhận đã hết hạn. Vui lòng đăng nhập lại.'
-            : 'Phiên xác nhận đã hết hạn. Vui lòng đăng ký lại.',
+        message: 'Phiên xác nhận đã hết hạn. Vui lòng đăng ký lại.',
         code: 'OTP_SESSION_EXPIRED',
       });
     }
@@ -353,17 +314,7 @@ router.post('/auth/otp/resend', otpEmailRateLimit, async (req, res, next) => {
     }
 
     let send;
-    if (purpose === 'login') {
-      const user = await User.findById(existing.userId).select('username').lean();
-      if (!user) {
-        await EmailOtp.deleteOne({ _id: existing._id });
-        return res
-          .status(400)
-          .json({ message: 'Phiên xác nhận đã hết hạn. Vui lòng đăng nhập lại.', code: 'OTP_SESSION_EXPIRED' });
-      }
-      send = (code) =>
-        mailer.sendOtpEmail({ to: email, username: user.username, otp: code, purpose, expiresInMinutes: OTP_TTL_MS / 60000 });
-    } else if (existing.emailTaken) {
+    if (existing.emailTaken) {
       const owner = await User.findOne({ email }).select('username').lean();
       send = () => mailer.sendAccountExistsEmail({ to: email, username: owner?.username || existing.username });
     } else {
