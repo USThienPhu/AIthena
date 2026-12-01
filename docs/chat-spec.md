@@ -70,8 +70,11 @@ class ChatPartner {
   async sendMessage(senderId, receiverId, payload) { throw new Error('Not implemented'); }
 }
 // HumanPartner: Gửi qua Socket.IO như mục 3.2
-// SimulatorBotPartner (P2): Gọi SimulatorService.reply(...) khi receiver.isSimulatorBot === true
+// SimulatorBotPartner (P2): dùng cho chế độ luyện tập, xem bên dưới
 ```
+- `SimulatorBotPartner` được gọi qua REST `POST /api/practice/sessions/:sessionId/messages`, không qua Socket.IO.
+- `sendMessage(userId, sessionId, { content })`: tham số thứ hai là id phiên luyện tập. Tin lưu vào `PracticeSession.messages` (không ghi collection `messages`), sau đó gọi `simulator.service.reply(...)`.
+- Không dùng tài khoản bot trong `users`. `User.isSimulatorBot` giữ để tương thích, không dùng. Chi tiết: `practice-mode-spec.md`.
 
 ## 6. Yêu cầu Frontend (`client/`)
 - `ChatPage.jsx`: Layout 2 cột (Sidebar danh sách user `w-80` + Khung chat `flex-1`). Tự động cuộn xuống tin nhắn mới nhất.

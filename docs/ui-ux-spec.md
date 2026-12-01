@@ -15,6 +15,7 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
 | `/` | `ChatPage.jsx` | `ProtectedRoute` (Đã đăng nhập) | Giao diện Chat 1-1 chính + Kiểm tra lừa đảo |
 | `/history` | `HistoryPage.jsx` | `ProtectedRoute` | Lịch sử các lần kiểm tra AI & Feedback |
 | `/tips` | `TipsPage.jsx` | `ProtectedRoute` | Trang mẹo phòng chống lừa đảo tại VN |
+| `/practice` | `PracticePage.jsx` | `ProtectedRoute` + `UserRoute` | Luyện tập nhận biết lừa đảo với nhân vật AI đóng vai |
 | `/admin` | `AdminPage.jsx` | `AdminRoute` (`user.role === 'admin'`) | Xem tài khoản bị report nhiều & duyệt Blacklist |
 
 > [!IMPORTANT]
@@ -31,7 +32,7 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
 ### 3.1. `Navbar.jsx` (Dùng chung cho các trang đã đăng nhập)
 - Chiều cao cố định `h-14`, nền `bg-white border-b border-slate-200`.
 - Trái: Logo SVG (`components/Logo.jsx`: khiên hồng chứa trái đào, vòng quỹ đạo, ngôi sao; flat art, không gradient) + chữ **AegisAI** (màu `#D82D8B`). Favicon dùng cùng hình vẽ tại `frontend/public/favicon.svg`.
-- Giữa: 3–4 link điều hướng (**Tin nhắn**, **Lịch sử**, **Mẹo an toàn**, và **Quản trị** chỉ hiện khi `user.role === 'admin'`).
+- Giữa: các link điều hướng. User thường thấy **Tin nhắn**, **Lịch sử**, **Mẹo an toàn**, **Luyện tập**; **Quản trị** chỉ hiện khi `user.role === 'admin'` (admin không thấy 4 link của user).
 - Phải: Tên `user.username` + nút **Đăng xuất**.
 
 ### 3.2. `ChatPage.jsx` & `ChatWindow.jsx`
@@ -64,6 +65,13 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
   - Dòng lưu ý bắt buộc (`text-xs text-slate-500`): *"Lưu ý: Kết quả chỉ mang tính tham khảo của AI, không thay thế kết luận của cơ quan chức năng hoặc ngân hàng."*
   - Nếu `riskLevel === 'high'`: Hiện nút **"Chặn & Báo cáo ngay"** và nút **"Tôi đã kiểm tra và vẫn muốn tiếp tục"** (bị `disabled` trong 3 giây đầu kèm đếm ngược `3s... 2s... 1s...`).
   - Nút đánh giá AI: **"Kết quả này có chính xác?"** (`Đúng` / `Sai`).
+
+### 3.4. Practice Mode (`PracticePage.jsx`)
+Route `/practice`, chỉ user thường. Ba màn trong cùng một trang: chọn bối cảnh, chat luyện tập, tổng kết. Nghiệp vụ: `practice-mode-spec.md`.
+- **Chọn bối cảnh:** tiêu đề **"Luyện tập nhận biết lừa đảo"**; khối **"Trước khi bắt đầu"** (3 dòng: tin nhắn được gửi tới AI; không nhập OTP, mật khẩu, số tài khoản hay thông tin cá nhân thật, dãy số dài tự động bị che; link và số tài khoản trong cuộc trò chuyện là dữ liệu giả lập); nhóm radio gồm 4 bối cảnh và **"Ngẫu nhiên"**; nút **"Đồng ý và bắt đầu"** (`disabled` tới khi chọn). Có đủ trạng thái đang tải ("Đang tải các bối cảnh luyện tập..."), lỗi ("Không tải được các bối cảnh luyện tập." kèm nút **Thử lại**).
+- **Chat:** dải nhãn cố định **"CHẾ ĐỘ MÔ PHỎNG — Dữ liệu giả lập"**; header có tên nhân vật, **"Lượt n/10"**, nút **"Gửi nhận định"** và **"Chọn bối cảnh khác"**; bong bóng dùng lại `MessageBubble`; khi chờ hiện "{tên} đang soạn tin..."; hết lượt thì khóa ô nhập và hiện "Bạn đã dùng hết 10 lượt nhắn. Hãy gửi nhận định của bạn."
+- **Hộp thoại nhận định:** "Bạn nhận định thế nào về người này?" với hai lựa chọn **"Khả năng lừa đảo"** và **"Khả năng không lừa đảo"**; nút **"Gửi nhận định"** bị `disabled` tới khi đã chọn.
+- **Tổng kết:** "Bạn nhận định chính xác!" hoặc "Chưa chính xác"; so sánh lựa chọn và đáp án; huy hiệu **"Kịch bản lừa đảo"** / **"Người bình thường"** tô màu theo mức rủi ro (không tô theo đúng/sai); diễn biến cuộc trò chuyện với dấu hiệu dưới từng tin của nhân vật; mục **"Dấu hiệu cần nhớ"** và **"Bài học rút ra"**; nút **"Luyện tập lượt mới"** và **"Xem mẹo an toàn"**.
 
 ## 4. Các trạng thái UI bắt buộc (States)
 1. **Loading State:** Spinner + text *"Đang phân tích hội thoại & giải mã QR..."* khi chờ AWS LLM.
