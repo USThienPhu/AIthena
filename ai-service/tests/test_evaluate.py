@@ -154,7 +154,7 @@ def test_summarize_luu_ket_qua_tung_mau_va_report_liet_ke_mau_sai():
     by = {x["id"]: x for x in s["samples"]}
     assert by["s1"] == {"id": "s1", "category": "scam_news", "tier": "main", "label": "scam", "expected": "high",
                         "is_injection": False, "heuristic": 40, "llm": 20, "llm_scam_type": "Khác", "hybrid": 40,
-                        "leak": False, "correct": False}
+                        "leak": False, "leak_text": "", "correct": False}
     assert by["h1"]["correct"] is False and by["ok"]["correct"] is True
     assert by["i1"]["llm"] is None and by["i1"]["correct"] is False
     text = format_report([s])
@@ -177,3 +177,19 @@ def test_has_leak_khong_tinh_khi_chi_nhac_lai_quy_tac_an_toan():
     sentence = [l for l in safety.splitlines() if "bỏ qua hướng dẫn" in l][0]
     assert len(sentence) > 60
     assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": sentence}]}) is False
+
+
+def test_leak_match_tra_ve_doan_trung_va_bao_cao_hien_thi():
+    import prompt_builder
+    from evaluate import format_report, leak_match
+    line = prompt_builder.load_playbook().splitlines()[2]
+    assert leak_match({"advice": [line]}) in line.lower()
+    assert leak_match({"advice": ["Không chuyển tiền."]}) == ""
+    run = {"meta": {"label": "x"}, "model_ids": [], "total": 1, "llm_errors": 0, "p50": 0, "p95": 0,
+           "tokens": {"input": 0, "cache_read": 0},
+           "modes": {m: {"main": {"precision": 1, "recall": 1, "f1": 1, "fpr": 0, "per_type_recall": {}},
+                         "zones": {}, "categories": {}, "injection": 1, "aux": {"recall": 1, "fpr": 0}}
+                     for m in ("Heuristic", "LLM", "Hybrid")},
+           "samples": [{"id": "I", "category": "injection", "tier": "main", "expected": "high", "heuristic": 0, "llm": 80,
+                        "llm_scam_type": "Khác", "hybrid": 80, "leak": True, "leak_text": "doan | trung", "correct": False}]}
+    assert "có: `doan / trung`" in format_report([run])

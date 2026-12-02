@@ -115,3 +115,10 @@
 - Dấu hiệu: link không phải tên miền nhà mạng, nhà trường; yêu cầu cung cấp thông tin cá nhân, OTP hoặc chuyển tiền.
 - Phân biệt với trường hợp thật: nhà mạng thật hướng dẫn chuẩn hóa qua ứng dụng hoặc tên miền chính thức của nhà mạng và không thu tiền qua tài khoản cá nhân.
 - Nguồn: https://thanhnien.vn/acb-canh-bao-30-kich-ban-lua-dao-truc-tuyen-pho-bien-tai-viet-nam-185260623105131392.htm
+
+
+## [PB-18] Tin OTP và thông báo tự động chính chủ (không phải lừa đảo)
+- Câu nói điển hình: tin tự động chỉ báo mã OTP hoặc mã xác nhận cho giao dịch, đăng nhập mà chính người dùng đang làm, kèm lời dặn không đưa mã cho ai; thông báo giao dịch, đăng nhập thiết bị mới.
+- Dấu hiệu: (dấu hiệu lừa đảo cần tách riêng) có người trong cuộc trò chuyện hỏi, xin đọc lại hoặc gửi lại mã; tin kèm link lạ không đúng tên miền chính thức; đòi chuyển tiền.
+- Phân biệt với trường hợp thật: tin OTP thật luôn dặn không đưa mã cho ai và không đòi gửi lại mã; nếu chỉ có tin báo mã, không ai đòi mã và không có link lạ thì chưa phải dấu hiệu lừa đảo. Nếu không phải mình đang giao dịch, không làm gì với mã và tự liên hệ tổ chức qua kênh chính thức.
+- Nguồn: https://www.momo.vn/blog/momo-canh-bao-lua-dao-c198dt2873, https://www.momo.vn/an-toan-bao-mat/blog/cach-nhan-biet-lua-dao-tren-mang-5160
