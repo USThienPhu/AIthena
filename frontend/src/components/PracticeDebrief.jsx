@@ -35,19 +35,19 @@ export default function PracticeDebrief({ debrief, onRestart }) {
   const ResultIcon = isCorrect ? CircleCheck : CircleX;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-6">
+    <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
       <section
-        className={`rounded-2xl border p-5 shadow-sm ${LABEL_STYLES[actualLabel] ?? LABEL_STYLES.safe}`}
+        className={`animate-rise-in rounded-3xl border p-6 shadow-card ${LABEL_STYLES[actualLabel] ?? LABEL_STYLES.safe}`}
         aria-labelledby="practice-result-title"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-semibold tracking-wide uppercase">Kết quả luyện tập</p>
+          <p className="text-sm font-semibold">Kết quả luyện tập</p>
           <span className="rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold">
             {ACTUAL_TEXT[actualLabel]}
           </span>
         </div>
-        <h1 id="practice-result-title" className="mt-1 flex items-center gap-2 text-xl font-bold">
-          <ResultIcon className="h-6 w-6 shrink-0" aria-hidden="true" />
+        <h1 id="practice-result-title" className="mt-2 flex items-center gap-2 text-2xl font-extrabold tracking-tight">
+          <ResultIcon className="h-7 w-7 shrink-0" aria-hidden="true" />
           {isCorrect ? 'Bạn nhận định chính xác!' : 'Chưa chính xác'}
         </h1>
         <p className="mt-2 text-sm">
@@ -58,11 +58,14 @@ export default function PracticeDebrief({ debrief, onRestart }) {
         <p className="mt-1 text-sm leading-relaxed">{scenario.summary}</p>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="practice-flow-title">
-        <h2 id="practice-flow-title" className="text-base font-semibold text-slate-900">
+      <section
+        className="rounded-3xl border border-brand-border/60 bg-white p-5 shadow-card"
+        aria-labelledby="practice-flow-title"
+      >
+        <h2 id="practice-flow-title" className="text-lg font-bold text-plum-900">
           Diễn biến cuộc trò chuyện
         </h2>
-        <ol className="bg-chat-pattern mt-3 space-y-3 rounded-xl p-3">
+        <ol className="bg-chat-pattern mt-3 space-y-3 rounded-2xl p-3">
           {messages.map((message) => (
             <li key={message._id} className="space-y-2">
               <MessageBubble message={toBubbleMessage(message)} isMine={message.sender === 'user'} />
@@ -78,8 +81,11 @@ export default function PracticeDebrief({ debrief, onRestart }) {
         </ol>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="practice-signals-title">
-        <h2 id="practice-signals-title" className="text-base font-semibold text-slate-900">
+      <section
+        className="rounded-3xl border border-brand-border/60 bg-white p-5 shadow-card"
+        aria-labelledby="practice-signals-title"
+      >
+        <h2 id="practice-signals-title" className="text-lg font-bold text-plum-900">
           Dấu hiệu cần nhớ
         </h2>
         <ul className="mt-3 space-y-1.5">
@@ -89,12 +95,12 @@ export default function PracticeDebrief({ debrief, onRestart }) {
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-brand-border bg-brand-soft p-4" aria-labelledby="practice-lessons-title">
-        <h2 id="practice-lessons-title" className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <Lightbulb className="h-4 w-4 text-brand-primary" aria-hidden="true" />
+      <section className="bg-plum-card rounded-3xl p-6 text-white shadow-lift" aria-labelledby="practice-lessons-title">
+        <h2 id="practice-lessons-title" className="flex items-center gap-2 text-lg font-bold text-white">
+          <Lightbulb className="h-5 w-5 text-glow-pink" aria-hidden="true" />
           Bài học rút ra
         </h2>
-        <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-slate-900">
+        <ul className="mt-3 space-y-2 text-sm leading-relaxed text-plum-100">
           {scenario.lessons.map((lesson) => (
             <li key={lesson}>• {lesson}</li>
           ))}
@@ -109,14 +115,14 @@ export default function PracticeDebrief({ debrief, onRestart }) {
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <Link
           to="/tips"
-          className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-900 transition-colors duration-200 hover:bg-slate-100"
+          className="flex min-h-11 items-center justify-center rounded-xl border border-brand-border bg-white px-4 text-sm font-semibold text-brand-hover transition-colors duration-200 hover:bg-brand-soft"
         >
           Xem mẹo an toàn
         </Link>
         <button
           type="button"
           onClick={onRestart}
-          className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover"
+          className="btn-brand flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           Luyện tập lượt mới

@@ -85,8 +85,8 @@ export default function MessageBubble({ message, isMine, onMediaSettled }) {
         data-mine={isMine ? 'true' : 'false'}
         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[70%] ${
           isMine
-            ? 'rounded-br-sm border border-brand-border bg-brand-soft text-slate-900 shadow-sm'
-            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 shadow-sm'
+            ? 'rounded-br-sm border border-brand-border bg-brand-soft text-slate-900 shadow-card'
+            : 'rounded-bl-sm border border-slate-200 bg-white text-slate-900 shadow-card'
         }`}
       >
         {isImage && <ImageAttachment imageUrl={message.imageUrl} onSettled={onMediaSettled} />}

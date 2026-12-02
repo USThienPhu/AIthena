@@ -107,7 +107,7 @@ function ToastViewport({ toasts, onDismiss }) {
           <div
             key={toast.id}
             role={style.role}
-            className={`pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-xl border py-2.5 pr-1.5 pl-4 text-sm font-medium shadow-lg ${style.box}`}
+            className={`pointer-events-auto flex w-full max-w-md animate-dialog-in items-start gap-2.5 rounded-2xl border py-2.5 pr-1.5 pl-4 text-sm font-medium shadow-lift ${style.box}`}
           >
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${style.icon}`} aria-hidden="true" />
             <span className="min-w-0 flex-1 py-0.5 break-words">{toast.message}</span>

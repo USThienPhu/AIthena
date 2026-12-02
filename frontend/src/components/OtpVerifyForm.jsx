@@ -126,7 +126,7 @@ export default function OtpVerifyForm({ pending, onVerify, onBack, backLabel }) 
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={6}
-        className={`h-11 w-full rounded-xl border bg-slate-100 px-3 text-center font-mono text-lg tracking-[0.5em] text-slate-900 transition-colors duration-200 focus:bg-white ${
+        className={`h-14 w-full rounded-xl border bg-blush-50 px-3 text-center font-mono text-2xl font-semibold tracking-[0.5em] text-plum-900 transition-[background-color,border-color,box-shadow] duration-200 focus:border-brand-primary focus:bg-white focus:shadow-[0_0_0_4px_rgb(216_45_139/0.12)] ${
           fieldError ? 'border-risk-high-accent' : 'border-slate-200'
         }`}
       />
@@ -134,7 +134,7 @@ export default function OtpVerifyForm({ pending, onVerify, onBack, backLabel }) 
       <button
         type="submit"
         disabled={submitting}
-        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl btn-brand px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
       >
         {submitting && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
         {submitting ? 'Đang xác nhận...' : 'Xác nhận'}

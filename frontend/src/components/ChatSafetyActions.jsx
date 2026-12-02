@@ -158,7 +158,7 @@ export default function ChatSafetyActions({ targetUser, messages = [], onBlockCh
           onClick={() => setPrivacyOpen(true)}
           disabled={!hasMessages}
           title={!hasMessages ? 'Cần ít nhất 1 tin nhắn để kiểm tra' : 'Kiểm tra dấu hiệu lừa đảo bằng AI'}
-          className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-brand-primary px-3.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl btn-brand px-3.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           Kiểm tra lừa đảo

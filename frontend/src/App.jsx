@@ -30,7 +30,7 @@ import PracticePage from './pages/PracticePage';
 function AppLayout() {
   return (
     <ToastProvider>
-      <div className="flex min-h-screen flex-col bg-slate-50">
+      <div className="bg-app-aurora flex min-h-screen flex-col">
         <Navbar />
         <main className="flex-1">
           <Outlet />

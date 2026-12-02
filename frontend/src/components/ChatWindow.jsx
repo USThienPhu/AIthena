@@ -239,7 +239,7 @@ export default function ChatWindow({
 
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-white" aria-label={`Cuộc trò chuyện với ${selectedUser.username}`}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-brand-border/60 bg-white px-4 py-3">
         <button
           type="button"
           onClick={onBack}
@@ -251,13 +251,13 @@ export default function ChatWindow({
 
         <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-none">
           <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-primary"
+            className="avatar-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
             aria-hidden="true"
           >
             {getInitial(selectedUser.username)}
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-slate-900">{selectedUser.username}</h2>
+            <h2 className="truncate text-base font-bold text-plum-900">{selectedUser.username}</h2>
             <p className="flex items-center gap-1.5 text-xs text-slate-600">
               <span className={`h-2 w-2 rounded-full ${status.dot}`} aria-hidden="true" />
               {status.text}
@@ -294,7 +294,7 @@ export default function ChatWindow({
           <button
             type="button"
             onClick={scrollToBottom}
-            className="absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-brand-primary px-4 text-sm font-semibold text-white shadow-lg transition-colors duration-200 hover:bg-brand-hover"
+            className="absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full btn-brand px-4 text-sm font-semibold text-white"
           >
             <ArrowDown className="h-4 w-4" aria-hidden="true" />
             Tin nhắn mới
@@ -328,7 +328,7 @@ export default function ChatWindow({
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-slate-200 bg-white p-3">
+      <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t border-brand-border/60 bg-white p-3">
         <input
           ref={fileInputRef}
           type="file"
@@ -344,7 +344,7 @@ export default function ChatWindow({
           disabled={!canAttach}
           aria-label="Gửi ảnh"
           title="Gửi ảnh (JPG, PNG, WEBP, tối đa 5MB)"
-          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-900 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-brand-border bg-brand-soft text-brand-hover transition-colors duration-200 hover:bg-brand-border/60 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {uploading ? (
             <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -365,7 +365,7 @@ export default function ChatWindow({
             disabled={isBlocked}
             aria-label="Nhập tin nhắn"
             placeholder={isBlocked ? 'Không thể nhắn tin khi cuộc trò chuyện bị chặn' : 'Nhập tin nhắn...'}
-            className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+            className="max-h-32 min-h-11 w-full resize-none rounded-xl border border-slate-200 bg-blush-50 px-3.5 py-2.5 text-base text-slate-900 transition-[background-color,border-color,box-shadow] duration-200 placeholder:text-slate-600 focus:border-brand-primary focus:bg-white focus:shadow-[0_0_0_4px_rgb(216_45_139/0.12)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
           />
           {draft.length >= COUNTER_THRESHOLD && (
             <p className="mt-1 text-right font-mono text-xs text-slate-600">
@@ -377,7 +377,7 @@ export default function ChatWindow({
         <button
           type="submit"
           disabled={!canSend}
-          className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-brand-primary px-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
+          className="flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl btn-brand px-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
         >
           <SendHorizontal className="h-4 w-4" aria-hidden="true" />
           <span className="sr-only sm:not-sr-only">Gửi</span>

@@ -101,7 +101,7 @@ export default function ScamResultModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center scrim-plum p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget && !loading) onClose?.();
       }}
@@ -110,7 +110,7 @@ export default function ScamResultModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="scam-result-title"
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden animate-dialog-in rounded-3xl border border-white/70 bg-white shadow-[0_32px_80px_-24px_rgb(31_4_19/0.55)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
           <div>
@@ -316,7 +316,7 @@ export default function ScamResultModal({
                 type="button"
                 onClick={onClose}
                 disabled={loading}
-                className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-brand-primary px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl btn-brand px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Đóng
               </button>

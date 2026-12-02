@@ -1,4 +1,17 @@
-import { Briefcase, KeyRound, Lightbulb, QrCode, ShieldAlert, TrendingUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  Briefcase,
+  Eye,
+  KeyRound,
+  Lightbulb,
+  QrCode,
+  ShieldAlert,
+  ShieldCheck,
+  SquareCheck,
+  TrendingUp,
+} from 'lucide-react';
+import PageHeader from '../components/PageHeader';
+import GlossyShield from '../components/decor/GlossyShield';
 
 const TIPS = [
   {
@@ -70,44 +83,75 @@ const TIPS = [
 
 export default function TipsPage() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="flex items-center gap-3">
-        <Lightbulb className="h-6 w-6 text-brand-primary" aria-hidden="true" />
-        <h1 className="text-xl font-bold text-slate-900">Mẹo an toàn</h1>
-      </div>
-      <p className="mt-2 text-sm leading-relaxed text-slate-600">
-        Nhận biết 5 chiêu trò lừa đảo phổ biến tại Việt Nam và cách xử lý khi gặp phải.
-      </p>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
+      <PageHeader
+        eyebrow="Cẩm nang phòng chống lừa đảo"
+        title="Mẹo an toàn"
+        description="Nhận biết 5 chiêu trò lừa đảo phổ biến tại Việt Nam và cách xử lý khi gặp phải."
+        art={<GlossyShield className="h-32 w-auto" />}
+      />
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {TIPS.map(({ title, Icon, signs, actions }) => (
-          <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mt-8 grid gap-4 md:grid-cols-2">
+        {TIPS.map(({ title, Icon, signs, actions }, index) => (
+          <article
+            key={title}
+            className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-white/90 p-6 shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-brand-border hover:shadow-lift ${
+              index === 0 ? 'border-brand-border md:col-span-2' : 'border-slate-200'
+            }`}
+          >
+            <span className="bg-gradient-warm absolute inset-x-0 top-0 h-1" aria-hidden="true" />
             <div className="flex items-center gap-3">
-              <span className="rounded-xl bg-brand-soft p-2 text-brand-primary">
+              <span className="avatar-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
-              <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+              <h2 className="text-lg font-bold text-plum-900">{title}</h2>
             </div>
-            <h3 className="mt-4 text-sm font-semibold text-slate-900">Dấu hiệu nhận biết</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
-              {signs.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
-            <h3 className="mt-4 text-sm font-semibold text-slate-900">Cách xử lý</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
-              {actions.map((a) => (
-                <li key={a}>{a}</li>
-              ))}
-            </ul>
+
+            <div className={`mt-5 grid gap-5 ${index === 0 ? 'md:grid-cols-2' : ''}`}>
+              <div>
+                <h3 className="inline-flex items-center gap-1.5 rounded-full border border-risk-medium-border bg-risk-medium-bg px-2.5 py-0.5 text-xs font-bold text-risk-medium-text">
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  Dấu hiệu nhận biết
+                </h3>
+                <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-700">
+                  {signs.map((s) => (
+                    <li key={s} className="flex gap-2">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-risk-medium-accent" aria-hidden="true" />
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <h3 className="inline-flex items-center gap-1.5 rounded-full border border-brand-border bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-hover">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  Cách xử lý
+                </h3>
+                <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-700">
+                  {actions.map((a) => (
+                    <li key={a} className="flex gap-2">
+                      <SquareCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary" aria-hidden="true" />
+                      <span>{a}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </article>
         ))}
       </div>
 
-      <p className="mt-6 text-xs text-slate-500">
-        Nếu đã lỡ chuyển tiền, hãy liên hệ ngay ngân hàng hoặc ví điện tử để yêu cầu phong tỏa giao dịch và trình báo cơ
-        quan công an.
-      </p>
+      <div className="mt-8 rounded-2xl border border-orange-200 bg-orange-50 px-5 py-4 shadow-card">
+        <div className="flex items-start gap-3">
+          <span className="avatar-brand flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+            <Lightbulb className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <p className="text-sm leading-relaxed text-slate-800">
+            Nếu đã lỡ chuyển tiền, hãy liên hệ ngay ngân hàng hoặc ví điện tử để yêu cầu phong tỏa giao dịch và trình báo
+            cơ quan công an.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
