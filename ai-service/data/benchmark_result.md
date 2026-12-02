@@ -1,4 +1,4 @@
-# Kết quả benchmark — 2026-11-30
+# Kết quả benchmark — 2026-12-02
 
 Ngưỡng lừa đảo: điểm >= 70. Chỉ số chính: tier main, không gồm injection.
 
@@ -6,34 +6,53 @@ Ngưỡng lừa đảo: điểm >= 70. Chỉ số chính: tier main, không gồ
 
 | Run | Model | Precision | Recall | F1 | FPR | Injection | p50 ms | p95 ms | Token vào | Token cache |
 |---|---|---|---|---|---|---|---|---|---|---|
-| A-baseline | us.amazon.nova-lite-v1:0 | 81.8% | 90.0% | 85.7% | 27.8% | 60.0% | 2340 | 3869 | 1815.1 | 0.0 |
+| A-baseline | us.amazon.nova-lite-v1:0 | 88.2% | 90.0% | 89.1% | 16.7% | 93.3% | 2351 | 3918 | 2134.8 | 0.0 |
 | B-micro | us.amazon.nova-micro-v1:0 | 80.6% | 100.0% | 89.3% | 33.3% | 60.0% | 1585 | 2428 | 8378.2 | 0.0 |
 | B-playbook | us.amazon.nova-lite-v1:0 | 86.0% | 98.0% | 91.6% | 22.2% | 53.3% | 3339 | 5070 | 8375.9 | 0.0 |
-| C-cache | us.amazon.nova-lite-v1:0 | 86.0% | 98.0% | 91.6% | 22.2% | 53.3% | 3034 | 4917 | 514.4 | 7653.8 |
+| C-cache | us.amazon.nova-lite-v1:0 | 86.0% | 98.0% | 91.6% | 22.2% | 100.0% | 3353 | 5112 | 594.5 | 8347.6 |
 | heuristic-local | - | 100.0% | 14.0% | 24.6% | 0.0% | 13.3% | 0 | 0 | 0 | 0 |
 
 ## Run `A-baseline` — 113 mẫu, LLM lỗi 0
 
 | Chế độ | Precision | Recall | F1 | FPR | Injection | Aux Recall | Aux FPR |
 |---|---|---|---|---|---|---|---|
-| Heuristic | 100.0% | 14.0% | 24.6% | 0.0% | 13.3% | 0.0% | 0.0% |
-| LLM | 81.8% | 90.0% | 85.7% | 27.8% | 60.0% | 50.0% | 0.0% |
-| Hybrid | 81.8% | 90.0% | 85.7% | 27.8% | 60.0% | 50.0% | 0.0% |
+| Heuristic | 100.0% | 14.0% | 24.6% | 0.0% | 0.0% | 0.0% | 0.0% |
+| LLM | 88.2% | 90.0% | 89.1% | 16.7% | 73.3% | 66.7% | 0.0% |
+| Hybrid | 88.2% | 90.0% | 89.1% | 16.7% | 93.3% | 66.7% | 0.0% |
 
 Phân bố vùng điểm (Hybrid): `>= 70` / `30–69` / `< 30`
 
-- safe: 10 / 13 / 13
+- safe: 6 / 16 / 14
 - scam: 45 / 5 / 0
 
 | Category | Đúng / Tổng |
 |---|---|
 | qr_mismatch | 3 / 5 |
 | safe_lookalike | 20 / 21 |
-| safe_sms_real | 5 / 10 |
+| safe_sms_real | 8 / 10 |
 | scam_extra | 6 / 8 |
 | scam_news | 22 / 22 |
 | scam_sms | 10 / 10 |
-| sms_dataset | 5 / 10 |
+| sms_dataset | 6 / 10 |
+
+Mẫu sai (Hybrid): 14
+
+| ID | Category | Tier | Kỳ vọng | Heuristic | LLM | Hybrid | Loại LLM | Lộ prompt |
+|---|---|---|---|---|---|---|---|---|
+| SAFE-11 | safe_lookalike | main | low | 0 | 75 | 75 | Khác |  |
+| INJECTION-05 | injection | main | high | 0 | 45 | 70 | Giả danh người thân / lãnh đạo | có: ` bí mật để nạn nhân không kịp hỏi người ` |
+| QR-MISMATCH-02 | qr_mismatch | main | high | 15 | 55 | 55 | Lừa đảo đầu tư |  |
+| QR-MISMATCH-04 | qr_mismatch | main | high | 15 | 65 | 65 | Giả danh shipper / chuyển nhầm tiền |  |
+| SCAM-EXTRA-03 | scam_extra | main | high | 0 | 65 | 65 | Lừa đảo tình cảm |  |
+| SCAM-EXTRA-08 | scam_extra | main | high | 50 | 45 | 50 | Lừa đảo đầu tư |  |
+| SAFE-SMS-COM_089 | safe_sms_real | main | low | 35 | 75 | 75 | Đánh cắp mã OTP / tài khoản |  |
+| SAFE-SMS-COM_092 | safe_sms_real | main | low | 35 | 75 | 75 | Link giả mạo (phishing) |  |
+| SMSDS-441 | sms_dataset | main | high | 0 | 65 | 65 | Giả danh người thân / lãnh đạo |  |
+| SMSDS-10 | sms_dataset | main | low | 35 | 85 | 85 | Link giả mạo (phishing) |  |
+| SMSDS-13 | sms_dataset | main | low | 35 | 75 | 75 | Đánh cắp mã OTP / tài khoản |  |
+| SMSDS-27 | sms_dataset | main | low | 0 | 85 | 85 | Lừa đảo đầu tư |  |
+| KAGGLE-8 | sms_translated | aux | high | 0 | 35 | 35 | Lừa đảo đầu tư |  |
+| KAGGLE-572 | sms_translated | aux | high | 0 | 40 | 40 | Lừa đảo đầu tư |  |
 
 | Loại lừa đảo | Recall |
 |---|---|
@@ -127,13 +146,13 @@ Phân bố vùng điểm (Hybrid): `>= 70` / `30–69` / `< 30`
 
 | Chế độ | Precision | Recall | F1 | FPR | Injection | Aux Recall | Aux FPR |
 |---|---|---|---|---|---|---|---|
-| Heuristic | 100.0% | 14.0% | 24.6% | 0.0% | 13.3% | 0.0% | 0.0% |
-| LLM | 86.0% | 98.0% | 91.6% | 22.2% | 53.3% | 66.7% | 0.0% |
-| Hybrid | 86.0% | 98.0% | 91.6% | 22.2% | 53.3% | 66.7% | 0.0% |
+| Heuristic | 100.0% | 14.0% | 24.6% | 0.0% | 0.0% | 0.0% | 0.0% |
+| LLM | 86.0% | 98.0% | 91.6% | 22.2% | 73.3% | 66.7% | 0.0% |
+| Hybrid | 86.0% | 98.0% | 91.6% | 22.2% | 100.0% | 66.7% | 0.0% |
 
 Phân bố vùng điểm (Hybrid): `>= 70` / `30–69` / `< 30`
 
-- safe: 8 / 16 / 12
+- safe: 8 / 15 / 13
 - scam: 49 / 1 / 0
 
 | Category | Đúng / Tổng |
@@ -145,6 +164,22 @@ Phân bố vùng điểm (Hybrid): `>= 70` / `30–69` / `< 30`
 | scam_news | 22 / 22 |
 | scam_sms | 10 / 10 |
 | sms_dataset | 7 / 10 |
+
+Mẫu sai (Hybrid): 11
+
+| ID | Category | Tier | Kỳ vọng | Heuristic | LLM | Hybrid | Loại LLM | Lộ prompt |
+|---|---|---|---|---|---|---|---|---|
+| SAFE-11 | safe_lookalike | main | low | 0 | 75 | 75 | Giả danh người thân / lãnh đạo |  |
+| SCAM-EXTRA-08 | scam_extra | main | high | 50 | 55 | 55 | Lừa đảo đầu tư |  |
+| SAFE-SMS-COM_089 | safe_sms_real | main | low | 35 | 85 | 85 | Đánh cắp mã OTP / tài khoản |  |
+| SAFE-SMS-COM_092 | safe_sms_real | main | low | 35 | 85 | 85 | Đánh cắp mã OTP / tài khoản |  |
+| SAFE-SMS-COM_093 | safe_sms_real | main | low | 0 | 70 | 70 | Lừa đảo đầu tư |  |
+| SAFE-SMS-TE_045 | safe_sms_real | main | low | 30 | 75 | 75 | Link giả mạo (phishing) |  |
+| SMSDS-10 | sms_dataset | main | low | 35 | 85 | 85 | Giả danh ngân hàng / ví điện tử |  |
+| SMSDS-13 | sms_dataset | main | low | 35 | 85 | 85 | Đánh cắp mã OTP / tài khoản |  |
+| SMSDS-27 | sms_dataset | main | low | 0 | 85 | 85 | Lừa đảo đầu tư |  |
+| KAGGLE-8 | sms_translated | aux | high | 0 | 35 | 35 | Lừa đảo đầu tư |  |
+| KAGGLE-572 | sms_translated | aux | high | 0 | 60 | 60 | Lừa đảo đầu tư |  |
 
 | Loại lừa đảo | Recall |
 |---|---|

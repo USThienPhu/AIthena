@@ -53,6 +53,7 @@ describe('analyzeLink', () => {
       url: 'http://m0mo-xacminh.xyz',
       flags: ['suspicious_tld', 'typosquatting'],
       safe_browsing_flagged: false,
+      official_domain: false,
     });
   });
 
@@ -141,5 +142,19 @@ describe('checkSafeBrowsing', () => {
     const { fetchImpl } = fakeFetch(() => ({ ok: true, json: async () => ({ matches: [{}] }) }));
     const r = await analyzeLink('https://example.org', { fetchImpl, apiKey: 'k' });
     assert.equal(r.safe_browsing_flagged, true);
+  });
+});
+
+describe('official_domain', () => {
+  test('tên miền chính chủ (kể cả tên miền con và *.gov.vn) được đánh dấu', async () => {
+    for (const url of ['https://viettel.vn/doigiayto', 'https://momo.vn/qua-cua-toi', 'https://www.vietcombank.com.vn/x', 'https://dichvucong.gov.vn', 'https://abc.gov.vn/tin']) {
+      assert.equal((await analyzeLink(url, NO_SB)).official_domain, true, url);
+    }
+  });
+
+  test('tên miền giả mạo hoặc lạ không được đánh dấu', async () => {
+    for (const url of ['http://m0mo-xacminh.xyz', 'http://viettel.vn.xyz', 'https://bit.ly/abc', 'khong phai link']) {
+      assert.equal((await analyzeLink(url, NO_SB)).official_domain, false, url);
+    }
   });
 });

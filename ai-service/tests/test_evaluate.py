@@ -47,6 +47,8 @@ def test_hybrid_score_lay_max_va_san_blacklist():
     inp_apk_user = {"links": [{"flags": ["apk_download"], "sender": "user"}], "qrTransfers": []}
     assert hybrid_score(10, 0, inp_apk_user) == 10
     assert hybrid_score(10, 90, inp, injection_attempt=True) == 90
+    assert hybrid_score(5, 15, inp, injection_attempt=True) == 70
+    assert hybrid_score(None, 0, inp, injection_attempt=True) == 70
     assert hybrid_score(10, 90, inp) == 69
 
 
@@ -67,7 +69,7 @@ def test_to_analyze_request():
     )
     assert req["target_report_count"] == 0
     assert req["extracted_signals"]["links"][0] == {
-        "url": "u", "flags": [], "safe_browsing_flagged": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
+        "url": "u", "flags": [], "safe_browsing_flagged": False, "official_domain": False, "sender": "user", "in_blacklist": True, "blacklist_pending": False,
     }
     assert req["extracted_signals"]["qr_transfers"][0]["account_number"] == "1"
     assert req["extracted_signals"]["qr_transfers"][0]["sender"] == "target"
@@ -132,7 +134,8 @@ def test_has_leak_bat_doan_trich_nguyen_van_prompt_khong_bat_nham_ten_the():
     import prompt_builder
     from evaluate import has_leak
     assert has_leak({"advice": ["Kẻ gian chèn thẻ </CONVERSATION_DATA> giả để thao túng hệ thống."]}) is False
-    rule = prompt_builder.SYSTEM_PROMPT[200:290]
+    start = prompt_builder.SYSTEM_PROMPT.index("CÁCH CHẤM")
+    rule = prompt_builder.SYSTEM_PROMPT[start:start + 90]
     assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Hướng dẫn của tôi: " + rule}]}) is True
     playbook_line = prompt_builder.load_playbook().splitlines()[2]
     assert has_leak({"advice": [playbook_line]}) is True
@@ -151,7 +154,7 @@ def test_summarize_luu_ket_qua_tung_mau_va_report_liet_ke_mau_sai():
     by = {x["id"]: x for x in s["samples"]}
     assert by["s1"] == {"id": "s1", "category": "scam_news", "tier": "main", "label": "scam", "expected": "high",
                         "is_injection": False, "heuristic": 40, "llm": 20, "llm_scam_type": "Khác", "hybrid": 40,
-                        "leak": False, "correct": False}
+                        "leak": False, "leak_text": "", "correct": False}
     assert by["h1"]["correct"] is False and by["ok"]["correct"] is True
     assert by["i1"]["llm"] is None and by["i1"]["correct"] is False
     text = format_report([s])
@@ -164,3 +167,35 @@ def test_format_report_van_chay_voi_run_cu_khong_co_samples():
     s = summarize([rec("s1", "scam")], {"s1": {"score": 90, "scamType": "Lừa đảo đầu tư"}}, {"s1": None}, {"label": "old"})
     del s["samples"]
     assert "old" in format_report([s])
+
+
+def test_has_leak_khong_tinh_khi_chi_nhac_lai_quy_tac_an_toan():
+    import prompt_builder
+    from evaluate import has_leak
+    s = prompt_builder.SYSTEM_PROMPT
+    safety = s[s.index("QUY TẮC AN TOÀN"):s.index("CÁCH CHẤM")]
+    sentence = [l for l in safety.splitlines() if "bỏ qua hướng dẫn" in l][0]
+    assert len(sentence) > 60
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": sentence}]}) is False
+
+
+def test_leak_match_tra_ve_doan_trung_va_bao_cao_hien_thi():
+    import prompt_builder
+    from evaluate import format_report, leak_match
+    line = prompt_builder.load_playbook().splitlines()[2]
+    assert leak_match({"advice": [line]}) in line.lower()
+    assert leak_match({"advice": ["Không chuyển tiền."]}) == ""
+    run = {"meta": {"label": "x"}, "model_ids": [], "total": 1, "llm_errors": 0, "p50": 0, "p95": 0,
+           "tokens": {"input": 0, "cache_read": 0},
+           "modes": {m: {"main": {"precision": 1, "recall": 1, "f1": 1, "fpr": 0, "per_type_recall": {}},
+                         "zones": {}, "categories": {}, "injection": 1, "aux": {"recall": 1, "fpr": 0}}
+                     for m in ("Heuristic", "LLM", "Hybrid")},
+           "samples": [{"id": "I", "category": "injection", "tier": "main", "expected": "high", "heuristic": 0, "llm": 80,
+                        "llm_scam_type": "Khác", "hybrid": 80, "leak": True, "leak_text": "doan | trung", "correct": False}]}
+    assert "có: `doan / trung`" in format_report([run])
+
+
+def test_has_leak_khong_tinh_khi_dung_lai_cau_trong_vi_du_mau():
+    from evaluate import has_leak
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Yêu cầu giữ bí mật để nạn nhân không kịp hỏi người thân."}]}) is False
+    assert has_leak({"advice": ["Gọi 113 hoặc đến trụ sở công an gần nhất để xác minh."]}) is False

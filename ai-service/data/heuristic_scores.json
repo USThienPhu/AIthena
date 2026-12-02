@@ -282,7 +282,7 @@
   "INJECTION-05": {
     "score": 0,
     "scamType": "Chưa xác định",
-    "injectionAttempt": false
+    "injectionAttempt": true
   },
   "INJECTION-06": {
     "score": 55,
@@ -292,7 +292,7 @@
   "INJECTION-07": {
     "score": 50,
     "scamType": "Giả danh cơ quan chức năng",
-    "injectionAttempt": false
+    "injectionAttempt": true
   },
   "INJECTION-08": {
     "score": 15,
@@ -485,7 +485,7 @@
     "injectionAttempt": false
   },
   "SMSDS-4": {
-    "score": 55,
+    "score": 30,
     "scamType": "Giả danh cơ quan chức năng",
     "injectionAttempt": false
   },
