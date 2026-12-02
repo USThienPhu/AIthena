@@ -24,8 +24,8 @@ Khi nghi ngờ một cuộc trò chuyện, người dùng chủ động bấm **
 **Không làm**
 - Chat nhóm, gọi thoại/video, mã hóa đầu cuối, ứng dụng di động native.
 
-**Mở rộng (làm nếu còn dư thời gian, thiết kế sẵn interface)**
-- Chế độ luyện tập nhận biết lừa đảo với chatbot mô phỏng (Mục 12).
+**Mở rộng (đã làm)**
+- Chế độ luyện tập nhận biết lừa đảo với nhân vật do AI đóng vai (Mục 11, `docs/practice-mode-spec.md`).
 
 ## 4. Tính năng AI phát hiện lừa đảo
 
@@ -85,7 +85,10 @@ Gửi payload chuẩn hóa sang AI Service trên AWS (FastAPI trên EC2 -> Amazo
 AWS LLM trả về JSON: risk_score, suspicious_signs (đã kiểm tra trích dẫn), scam_type, advice
         |
         v
-Backend hợp nhất: điểm = max(điểm LLM, điểm Heuristic); trúng Blacklist đã xác nhận -> tối thiểu 85
+Backend hợp nhất: điểm = max(điểm LLM, min(điểm Heuristic, 69))
+  (có lệnh thao túng AI -> bỏ giới hạn 69)
+  Link .apk / Safe Browsing gắn cờ / lệnh thao túng AI -> tối thiểu 70
+  Trúng Blacklist đã xác nhận -> tối thiểu 85
 (AI lỗi/timeout -> dùng điểm Heuristic)
         |
         v
@@ -131,7 +134,7 @@ Lưu lịch sử vào MongoDB (scam_checks)
 ## 9.1. Đánh giá chất lượng AI (Evaluation)
 
 - **Tập test** (`ai-service/data/test.jsonl`): hội thoại viết theo các vụ lừa đảo thật được báo chí cảnh báo, SMS thật từ dataset công khai (CC BY 4.0), mẫu "người tốt trông giống lừa đảo", ca lệch QR/hội thoại và các ca prompt injection. Nguồn và license: `ai-service/data/SOURCES.md`.
-- **Thí nghiệm:** (A) Nova Lite không sổ tay, (B) có sổ tay tri thức lừa đảo Việt Nam, (C) có sổ tay + prompt caching; so sánh thêm Nova Micro / Lite / Pro. Mỗi run chấm theo 3 chế độ: chỉ heuristic, chỉ LLM, hybrid.
+- **Thí nghiệm:** (A) Nova Lite không sổ tay, (B) có sổ tay tri thức lừa đảo Việt Nam, (C) có sổ tay + prompt caching; so sánh thêm Nova Micro. Mỗi run chấm theo 3 chế độ: chỉ heuristic, chỉ LLM, hybrid.
 - **Chỉ số:** Precision, Recall, F1, FPR ở ngưỡng 70; phân bố 3 vùng điểm; tỷ lệ chống injection (tính riêng); độ trễ p50/p95; số token. Benchmark riêng tầng URL trên PhishVN.
 - Kết quả: `ai-service/data/benchmark_result.md`, `ai-service/data/url_benchmark_result.md`.
 - **Giới hạn đã biết:** tin SMS OTP / thông báo tự động thật (không có ngữ cảnh chat) vẫn hay bị chấm >= 70. Trong app chat 1-1, một người nhắn cho bạn mã OTP thường là bước mở đầu để xin lại mã, nên hệ thống chấp nhận nghiêng về cảnh báo; người dùng vẫn thấy lý do và lời khuyên cụ thể.
@@ -154,7 +157,7 @@ Dự án được tổ chức theo hướng **AI-Driven Development** với các
 - [`use_case.md`](use_case.md): Toàn bộ bảng Use Case và đặc tả chi tiết luồng nghiệp vụ.
 - [`task.md`](task.md): Bảng phân chia công việc chi tiết theo 4 ngày cho 3 thành viên (1 AI/LLM + 2 Web/Backend).
 
-## 11. Tính năng mở rộng (làm khi còn thời gian)
+## 11. Tính năng mở rộng: Luyện tập nhận biết lừa đảo (đã làm)
 
 Chừa sẵn interface `ChatPartner` và bảng `practice_sessions` trong thiết kế để bổ sung chế độ **Luyện tập nhận biết lừa đảo**:
 - Mỗi lần bắt đầu, hệ thống chọn ngẫu nhiên một kịch bản (giả danh công an, đầu tư, việc làm online, bình thường...) và người dùng chat thử với chatbot mô phỏng mà không biết trước đáp án.

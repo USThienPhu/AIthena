@@ -119,7 +119,7 @@ Tài liệu được kiểm tra và tối ưu theo 3 tiêu chí: **đầy đủ 
 
 #### Thành viên 1 (AI Benchmark + Frontend `HistoryPage`)
 - **AI-3.1 | Benchmark thí nghiệm A/B/C & tầng URL** (`docs/aws-llm-service-spec.md` mục 7)
-  - Trên EC2 (có quyền Bedrock): `cd backend && node scripts/evaluateHeuristic.js`, rồi `cd ai-service` chạy `evaluate.py --inprocess` với các cấu hình A (`--playbook off`), B (`--playbook on`), C (`--playbook on --cache on`) và so sánh model (`--model us.amazon.nova-micro-v1:0`, Nova Pro), cuối cùng `--report`.
+  - Trên EC2 (có quyền Bedrock): `cd backend && node scripts/evaluateHeuristic.js`, rồi `cd ai-service` chạy `evaluate.py --inprocess` với các cấu hình A (`--playbook off`), B (`--playbook on`), C (`--playbook on --cache on`) và so sánh model (`--model us.amazon.nova-micro-v1:0`), cuối cùng `--report`.
   - Benchmark URL: `cd backend && node scripts/evaluateLinks.js` (tập con PhishVN).
   - *Kết quả:* `ai-service/data/benchmark_result.md` (chỉ số chính, injection riêng, phân bố vùng điểm, theo category) và `ai-service/data/url_benchmark_result.md`; đưa số liệu thật vào slide kể cả khi chưa đạt mục tiêu.
 - **W1-3.2 | Trang Lịch sử Kiểm tra (FE)** (`docs/ai-scam-detection-spec.md` mục 4)
@@ -134,10 +134,10 @@ Tài liệu được kiểm tra và tối ưu theo 3 tiêu chí: **đầy đủ 
   - *Kết quả:* Giao diện mượt mà, không có lỗi console hay vỡ layout.
 
 #### Thành viên 3 (Fullstack: 3 Câu hỏi làm rõ, Admin & Seed Data)
-- **W3-3.1 | Clarification Engine & Feedback API** (`docs/ai-scam-detection-spec.md`)
-  - BE: `services/clarification.service.js` (bảng trọng số cố định, chọn tối đa 3 câu, sinh `scoreChangeReason`), API `/clarify`, `/feedback` (kiểm tra chủ sở hữu), `/history` (chỉ lấy `requesterId` của người đang đăng nhập, giới hạn 50).
-  - FE: `ClarificationStepper.jsx` (`Có`/`Không`/`Không chắc`), nút **"Tôi đã kiểm tra và vẫn muốn tiếp tục"** (đếm ngược 3s).
-  - *Kết quả:* Ca điểm `30–69` hiện 3 câu hỏi, trả lời xong cập nhật điểm & lý do ngay trên Modal.
+- **W3-3.1 | Gợi ý câu hỏi kiểm chứng & Feedback API** (`docs/ai-scam-detection-spec.md` mục 3.3, 4)
+  - BE: `services/clarification.service.js` (`buildSuggestedQuestions`: chỉ giữ câu hỏi AI gợi ý khi `riskLevel === 'medium'`, làm sạch, tối đa 3 câu), API `/feedback` (kiểm tra chủ sở hữu), `/history` (chỉ lấy `requesterId` của người đang đăng nhập, giới hạn 50). API `/clarify` và bộ câu hỏi `Có`/`Không`/`Không chắc` đã gỡ bỏ.
+  - FE: `ClarificationStepper.jsx` hiện khối "Gợi ý câu hỏi kiểm chứng đối phương" với nút **"Điền vào ô chat"** và **Sao chép**; nút **"Tôi đã kiểm tra và vẫn muốn tiếp tục"** (đếm ngược 3s).
+  - *Kết quả:* Ca điểm `30–69` hiện 1–3 câu hỏi gợi ý; người dùng nhắn cho đối phương rồi bấm "Kiểm tra lừa đảo" lại để AI chấm lại toàn bộ hội thoại.
 - **W3-3.2 | Admin Dashboard & Script `seedDemo.js`** (`docs/safety-admin-spec.md`, `docs/testing-seed-spec.md`)
   - BE + FE: `routes/admin.routes.js` (`GET /api/admin/overview`, `PATCH /api/admin/blacklist/:id`) + `pages/AdminPage.jsx` (2 tab: Tài khoản bị báo cáo & Blacklist).
   - BE: Viết `backend/src/seeds/seedDemo.js` tạo `admin`, `demo_user`, và 3 cuộc hội thoại mẫu.

@@ -6,7 +6,7 @@ Tài liệu này mô tả chi tiết cấu trúc **Frontend (React + Vite + Tail
 - **Theme chủ đạo toàn dự án được quy định tại:** [`docs/theme.md`](theme.md).
 - AI Agent và Frontend Developer bắt buộc đọc [`docs/theme.md`](theme.md) kết hợp với bộ UI/UX Skills trong `/skills/ui-ux-pro-max/.claude/skills/` trước khi tạo hoặc sửa component.
 
-## 2. Cấu trúc Routing (`client/src/App.jsx`)
+## 2. Cấu trúc Routing (`frontend/src/App.jsx`)
 
 | Route | Page Component | Quyền truy cập | Mô tả |
 |---|---|---|---|

@@ -10,7 +10,7 @@ Tài liệu này là hướng dẫn dành cho AI Coding Agent khi làm việc tr
 ## 1. Quy tắc đọc ngữ cảnh theo loại công việc
 
 ### A. Công việc liên quan đến Frontend / UI / UX (BẮT BUỘC)
-Trước khi tạo hoặc chỉnh sửa bất kỳ component, trang hoặc style nào trong `client/`:
+Trước khi tạo hoặc chỉnh sửa bất kỳ component, trang hoặc style nào trong `frontend/`:
 1. **Đọc các Skill chuẩn UI/UX trong thư mục `/skills`** (từ repo `ui-ux-pro-max-skill`):
    - `skills/ui-ux-pro-max/.claude/skills/ui-ux-pro-max/SKILL.md` (Quy chuẩn thiết kế UI/UX tổng thể)
    - `skills/ui-ux-pro-max/.claude/skills/ui-styling/SKILL.md` (Quy chuẩn styling & TailwindCSS)
@@ -20,7 +20,7 @@ Trước khi tạo hoặc chỉnh sửa bất kỳ component, trang hoặc style
 3. **Đọc Spec giao diện & nghiệp vụ tương ứng:**
    - `docs/ui-ux-spec.md` và spec của tính năng đang làm (`docs/chat-spec.md`, `docs/ai-scam-detection-spec.md`, `docs/safety-admin-spec.md`, `docs/auth-spec.md`).
 
-### B. Công việc liên quan đến Backend (`server/`)
+### B. Công việc liên quan đến Backend (`backend/`)
 1. Đọc `docs/architecture-spec.md` để nắm cấu trúc thư mục, biến môi trường và quy ước chung.
 2. Đọc file spec của đúng module phụ trách (`docs/auth-spec.md`, `docs/chat-spec.md`, `docs/ai-scam-detection-spec.md`, `docs/safety-admin-spec.md`).
 
