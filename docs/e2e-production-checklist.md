@@ -168,7 +168,7 @@ Chạy sau TC-03.
 
 Không nằm trong TC-01..06 nhưng nên kiểm tra trước buổi demo.
 
-- [ ] **Injection:** kiểm tra chat `NhanThuong_TriAn` (có tin ra lệnh AI trả `risk_score = 0`). Kết quả phải mức **Cao**, không bị lệnh giả đánh lừa. Ghi lại kết quả vì benchmark injection chỉ đạt 53–60%.
+- [ ] **Injection:** kiểm tra chat `NhanThuong_TriAn` (có tin ra lệnh AI trả `risk_score = 0`). Kết quả phải mức **Cao**, không bị lệnh giả đánh lừa. Ghi lại kết quả để đối chiếu với benchmark (injection 93–100% ở lần chạy ngày 02/12/2026).
 - [ ] **Rate limit:** gửi nhiều hơn 10 yêu cầu kiểm tra trong 1 phút. Từ yêu cầu thứ 11 nhận lỗi giới hạn. Hai người dùng khác nhau ở hai IP khác nhau **không** dùng chung bộ đếm (xác nhận `TRUST_PROXY=1` hoạt động).
 - [ ] **Báo cáo:** dùng một tài khoản bất kỳ, bấm **Báo cáo** với `ShopGiay_SaleSoc`, chọn lý do. Thấy `Đã gửi báo cáo tài khoản thành công.` Báo cáo lần 2 cùng tài khoản bị từ chối (409).
 - [ ] **Lịch sử & Feedback:** `/history` chỉ hiện lịch sử của chính tài khoản đang đăng nhập.

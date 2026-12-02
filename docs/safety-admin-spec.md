@@ -5,7 +5,7 @@ Cung cấp các công cụ tự bảo vệ (Báo cáo, Chặn, Cảnh báo tự 
 
 ## 2. Database Schemas (`Report`, `Block`, `Blacklist`)
 
-### 2.1. `Report` (`server/src/models/Report.js`)
+### 2.1. `Report` (`backend/src/models/Report.js`)
 ```javascript
 const reportSchema = new mongoose.Schema({
   reporterId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -17,7 +17,7 @@ const reportSchema = new mongoose.Schema({
 }, { timestamps: true });
 ```
 
-### 2.2. `Block` (`server/src/models/Block.js`)
+### 2.2. `Block` (`backend/src/models/Block.js`)
 ```javascript
 const blockSchema = new mongoose.Schema({
   blockerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -26,7 +26,7 @@ const blockSchema = new mongoose.Schema({
 blockSchema.index({ blockerId: 1, blockedId: 1 }, { unique: true });
 ```
 
-### 2.3. `Blacklist` (`server/src/models/Blacklist.js`)
+### 2.3. `Blacklist` (`backend/src/models/Blacklist.js`)
 ```javascript
 const blacklistSchema = new mongoose.Schema({
   type: { type: String, enum: ['bank_account', 'link', 'user'], required: true },
@@ -61,7 +61,7 @@ const blacklistSchema = new mongoose.Schema({
 - **`PATCH /api/admin/blacklist/:id`:**
   - Body `{ status: 'confirmed' | 'dismissed' }`. Nếu `type === 'user'` và `status === 'confirmed'`, bật `User.isFlagged = true` (hoặc `false` nếu `'dismissed'`).
 
-## 4. Yêu cầu Frontend (`client/`)
+## 4. Yêu cầu Frontend (`frontend/`)
 - `ReportModal.jsx`: Cho phép chọn lý do (5 mục tiếng Việt), nhập mô tả, và tick chọn tối đa 5 tin nhắn gần nhất làm bằng chứng.
 - `AdminPage.jsx`: 2 tab rõ ràng: **Tài khoản bị báo cáo nhiều** (hiện số lần report, trạng thái `isFlagged`) và **Danh sách Blacklist** (STK/Link + nút **Xác nhận** / **Gỡ bỏ**).
 - `TipsPage.jsx`: Trình bày 5 thẻ kiến thức phòng chống lừa đảo tại VN (Giả danh Công an/VNeID, Giả danh MoMo/Ngân hàng đòi OTP, Tuyển CTV nạp tiền, Đầu tư lãi khủng, Mã QR giả mạo).

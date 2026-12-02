@@ -1,8 +1,8 @@
 # Testing & Seed Data Specification (`testing-seed-spec.md`)
 
-Tài liệu này mô tả chi tiết script `server/src/seeds/seedDemo.js` và bộ 6 Test Case E2E bắt buộc pass trước khi thuyết trình **MoMo TechDays**.
+Tài liệu này mô tả chi tiết script `backend/src/seeds/seedDemo.js` và bộ 6 Test Case E2E bắt buộc pass trước khi thuyết trình **MoMo TechDays**.
 
-## 1. Đặc tả Script Seed (`server/src/seeds/seedDemo.js`)
+## 1. Đặc tả Script Seed (`backend/src/seeds/seedDemo.js`)
 - Chạy bằng lệnh: `npm run seed` (trong `package.json`: `"seed": "node src/seeds/seedDemo.js"`).
   - `npm run seed -- --dry-run`: chỉ in database đích (host + tên database, không in mật khẩu) và những gì sẽ bị xóa hoặc ghi đè, không ghi gì.
   - Database không phải local (ví dụ Atlas) bắt buộc thêm `--yes`: `npm run seed -- --yes`. Thiếu cờ này script dừng lại để tránh seed nhầm database.

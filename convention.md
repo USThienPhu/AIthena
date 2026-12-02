@@ -22,7 +22,7 @@ Tài liệu này quy định các tiêu chuẩn kỹ thuật, đặt tên, Git w
 |---|---|---|
 | **MongoDB Collections** | `snake_case`, số nhiều (Mongoose tự map) | `users`, `scam_checks`, `blacklist` |
 | **Mongoose Fields & JSON API** | `camelCase` (riêng Contract gửi AWS LLM dùng `snake_case`) | `targetUserId`, `riskLevel`, `isFlagged` |
-| **Backend Files (`server/`)** | `camelCase` + hậu tố chức năng | `auth.routes.js`, `qrParser.service.js`, `User.js` |
+| **Backend Files (`backend/`)** | `camelCase` + hậu tố chức năng | `auth.routes.js`, `qrParser.service.js`, `User.js` |
 | **Frontend Components & Pages** | `PascalCase.jsx` | `ChatWindow.jsx`, `ScamResultModal.jsx` |
 | **Frontend Hooks / Utils / API** | `camelCase.js` | `axiosInstance.js`, `socket.js` |
 | **Python Files (`ai-service/`)** | `snake_case.py` | `app.py`, `prompt_builder.py`, `model_loader.py` |
@@ -45,7 +45,7 @@ Tài liệu này quy định các tiêu chuẩn kỹ thuật, đặt tên, Git w
 
 ## 4. Quy ước Frontend (React + TailwindCSS)
 - **Ngôn ngữ hiển thị:** 100% văn bản trên UI (nút bấm, nhãn, thông báo lỗi, modal) dùng **tiếng Việt có dấu, trung tính**.
-- **Gọi API:** Mọi HTTP request đều đi qua `client/src/api/axiosInstance.js` (không dùng `fetch` rời rạc để tránh thiếu JWT token).
+- **Gọi API:** Mọi HTTP request đều đi qua `frontend/src/api/axiosInstance.js` (không dùng `fetch` rời rạc để tránh thiếu JWT token).
 - **Theme & Style:** Chỉ sử dụng màu sắc, font chữ, bo góc đã chốt trong `docs/theme.md`. Không tự chế màu ngoài hệ thống cho các trạng thái rủi ro (`low`/`medium`/`high`).
 - **Dùng class token, không viết mã hex:** Dùng các class sinh từ token trong `frontend/src/index.css` (xem `docs/theme.md` mục 5), ví dụ `bg-brand-primary`, `bg-risk-low-bg`. Không viết mã hex trực tiếp như `bg-[#D82D8B]`.
 - **Class theo mức rủi ro:** Khi chọn class theo `riskLevel`, khai báo một map chứa tên class đầy đủ, ví dụ `{ low: 'bg-risk-low-bg', medium: 'bg-risk-medium-bg', high: 'bg-risk-high-bg' }`. Không ghép chuỗi động như `` `bg-risk-${level}-bg` ``, vì Tailwind không sinh ra class đó.

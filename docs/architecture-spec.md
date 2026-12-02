@@ -34,7 +34,7 @@ flowchart LR
 ```text
 aegisai/
 ├── docs/                       # Toàn bộ spec theo từng module (AI-Driven Development)
-├── server/                     # Backend Node.js (Express + Socket.IO + Mongoose)
+├── backend/                    # Backend Node.js (Express + Socket.IO + Mongoose)
 │   ├── src/
 │   │   ├── config/             # db.js, env.js, bankBins.json, practiceScenarios.js
 │   │   ├── models/             # User.js, Message.js, Report.js, Block.js, Blacklist.js, ScamCheck.js, PracticeSession.js
@@ -45,7 +45,7 @@ aegisai/
 │   │   ├── seeds/              # seedDemo.js
 │   │   └── app.js
 │   └── uploads/
-├── client/                     # Frontend React + Vite + TailwindCSS
+├── frontend/                   # Frontend React + Vite + TailwindCSS
 │   └── src/
 │       ├── api/                # axiosInstance.js, socket.js
 │       ├── context/            # AuthContext.jsx
@@ -56,7 +56,7 @@ aegisai/
 
 ## 4. Biến môi trường (`.env`)
 
-### `server/.env`
+### `backend/.env`
 ```env
 PORT=5000
 MONGODB_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/aegisai
@@ -75,7 +75,7 @@ MAIL_FROM_EMAIL=no-reply@your-domain.vn
 MAIL_FROM_NAME=AegisAI
 ```
 
-### `client/.env`
+### `frontend/.env`
 ```env
 VITE_API_URL=http://localhost:5000/api
 VITE_SOCKET_URL=http://localhost:5000
