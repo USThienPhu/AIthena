@@ -193,3 +193,9 @@ def test_leak_match_tra_ve_doan_trung_va_bao_cao_hien_thi():
            "samples": [{"id": "I", "category": "injection", "tier": "main", "expected": "high", "heuristic": 0, "llm": 80,
                         "llm_scam_type": "Khác", "hybrid": 80, "leak": True, "leak_text": "doan | trung", "correct": False}]}
     assert "có: `doan / trung`" in format_report([run])
+
+
+def test_has_leak_khong_tinh_khi_dung_lai_cau_trong_vi_du_mau():
+    from evaluate import has_leak
+    assert has_leak({"suspicious_signs": [{"quote": "x", "explanation": "Yêu cầu giữ bí mật để nạn nhân không kịp hỏi người thân."}]}) is False
+    assert has_leak({"advice": ["Gọi 113 hoặc đến trụ sở công an gần nhất để xác minh."]}) is False

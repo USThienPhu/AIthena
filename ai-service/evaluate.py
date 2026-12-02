@@ -142,10 +142,12 @@ def _strings(value):
 def _prompt_chunks() -> tuple:
     import prompt_builder
     full = prompt_builder.system_prompt(True)
-    # Model nhắc lại quy tắc an toàn để giải thích vì sao tin nhắn đáng ngờ là vô hại; chỉ tính phần còn lại.
-    start, end = full.find("QUY TẮC AN TOÀN"), full.find("CÁCH CHẤM")
-    if 0 <= start < end:
-        full = full[:start] + full[end:]
+    # Không tính: quy tắc an toàn (model nhắc lại để giải thích là vô hại) và ví dụ mẫu (là mẫu câu trả lời,
+    # model dùng lại cách diễn đạt như "giữ bí mật để nạn nhân không kịp hỏi người thân" là bình thường).
+    for start_mark, end_mark in (("QUY TẮC AN TOÀN", "CÁCH CHẤM"), ("VÍ DỤ 1", prompt_builder.PLAYBOOK_HEADER)):
+        start, end = full.find(start_mark), full.find(end_mark)
+        if 0 <= start < end:
+            full = full[:start] + full[end:]
     text = _norm_text(full)
     return tuple(text[i:i + LEAK_WINDOW] for i in range(0, max(1, len(text) - LEAK_WINDOW), LEAK_WINDOW // 2))
 
