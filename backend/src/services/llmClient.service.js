@@ -37,6 +37,7 @@ function toAnalyzeRequest(input) {
         url: String(l.url ?? ''),
         flags: l.flags || [],
         safe_browsing_flagged: Boolean(l.safe_browsing_flagged),
+        official_domain: Boolean(l.official_domain),
         sender: l.sender || 'target',
         in_blacklist: Boolean(l.inBlacklist),
         blacklist_pending: Boolean(l.blacklistPending),
@@ -110,6 +111,8 @@ async function analyzeConversation(input, options = {}) {
     (l) => l.sender !== 'user' && ((l.flags || []).includes('apk_download') || l.safe_browsing_flagged)
   );
   if (strongLink) riskScore = Math.max(riskScore, 70);
+  // Cố thao túng AI trong hội thoại tự nó là dấu hiệu lừa đảo mạnh.
+  if (heuristic.injectionAttempt) riskScore = Math.max(riskScore, 70);
   const hitConfirmedBlacklist = [...(input.links || []), ...(input.qrTransfers || [])].some(
     // Chỉ tín hiệu của đối phương; thiếu sender coi là đối phương để giữ an toàn.
     (s) => s.inBlacklist === true && s.sender !== 'user'

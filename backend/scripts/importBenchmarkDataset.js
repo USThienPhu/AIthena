@@ -61,7 +61,8 @@ async function convertRecord(raw) {
   const links = await Promise.all((raw.links || []).map(async (l) => {
     const a = await analyzeLink(l.url, { apiKey: '' });
     return {
-      url: a.url, flags: a.flags, safe_browsing_flagged: false, sender: l.sender || 'target',
+      url: a.url, flags: a.flags, safe_browsing_flagged: false, official_domain: a.official_domain,
+      sender: l.sender || 'target',
       inBlacklist: Boolean(l.in_blacklist), blacklistPending: Boolean(l.blacklist_pending),
     };
   }));

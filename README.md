@@ -134,6 +134,7 @@ Lưu lịch sử vào MongoDB (scam_checks)
 - **Thí nghiệm:** (A) Nova Lite không sổ tay, (B) có sổ tay tri thức lừa đảo Việt Nam, (C) có sổ tay + prompt caching; so sánh thêm Nova Micro / Lite / Pro. Mỗi run chấm theo 3 chế độ: chỉ heuristic, chỉ LLM, hybrid.
 - **Chỉ số:** Precision, Recall, F1, FPR ở ngưỡng 70; phân bố 3 vùng điểm; tỷ lệ chống injection (tính riêng); độ trễ p50/p95; số token. Benchmark riêng tầng URL trên PhishVN.
 - Kết quả: `ai-service/data/benchmark_result.md`, `ai-service/data/url_benchmark_result.md`.
+- **Giới hạn đã biết:** tin SMS OTP / thông báo tự động thật (không có ngữ cảnh chat) vẫn hay bị chấm >= 70. Trong app chat 1-1, một người nhắn cho bạn mã OTP thường là bước mở đầu để xin lại mã, nên hệ thống chấp nhận nghiêng về cảnh báo; người dùng vẫn thấy lý do và lời khuyên cụ thể.
 
 ## 9.2. Khi có lỗi (Failure modes)
 
